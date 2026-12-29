@@ -68,6 +68,13 @@ An HTML5 Canvas elemental action/switching game built phase by phase.
 - Upgraded Level 2+ into **Element Challenges** ([js/enemy.js](js/enemy.js), [js/environment.js](js/environment.js), [js/collision.js](js/collision.js)) with faster enemies (`1.45×`–`1.85×` speed), an active `45s` challenge countdown timer, and **3 moving rune monolith blockers** that obstruct movement and intercept projectiles.
 - Enforced **correct element switching** in Level 2+: enemies carry elemental shields that deflect wrong-element attacks (`0` damage + `USE [X] ELEMENT!` prompt), requiring the player to switch to each enemy's weakness (`[1]` / `[2]` / `[3]`) to break shields and defeat them.
 
+## Phase 14: Advanced Obstacles & Enemy AI
+- Upgraded obstacles in [js/environment.js](js/environment.js) and [js/collision.js](js/collision.js) with solid flanking rock cover, speed-scaled moving rune barriers, a Level 3+ floor sweeper hazard barrier, and enemy-projectile cover collisions.
+- Implemented telegraphed player-aware Enemy AI in [js/enemy.js](js/enemy.js) (`patrol` → `telegraph` → `attack`):
+  - **Ember Brute**: Tracks nearby players and executes a telegraphed **Magma Lunge**.
+  - **Frost Wraith**: Fires aimed **Frost Bolts** that can be dodged or blocked using platforms, rocks, and moving barriers.
+  - **Storm Stalker**: Executes rapid telegraphed **Volt Dashes**.
+
 ## Project Structure
 ```text
 ElementSwitch/

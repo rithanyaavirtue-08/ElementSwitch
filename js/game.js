@@ -196,16 +196,24 @@
         this.cycleRealm();
       }
 
-      const challengeBlockers = this.enemyManager.isTrainingLevel
-        ? []
-        : this.environment.blockers;
+      const wave = this.enemyManager.wave;
+      const obstacles = this.environment.getActiveObstacles(wave);
 
-      this.environment.update(dt, !this.enemyManager.isTrainingLevel);
+      this.environment.update(dt, wave);
       this.renderer.updateEffects(dt);
       this.player.update(dt, this.input, this.environment.platforms, this.projectileManager);
       this.collision.clampToArena(this.player);
       this.projectileManager.update(dt);
-      this.collision.resolveBlockerCollisions(this.player, this.projectileManager, challengeBlockers);
+      this.collision.resolveBlockerCollisions(
+        this.player,
+        this.projectileManager,
+        obstacles,
+        (hazard, knockDir) => {
+          if (this.player.takeDamage(10, knockDir)) {
+            this.renderer.triggerShake(6, 0.16);
+          }
+        }
+      );
       this.enemyManager.update(
         dt,
         this.player.getAttackHitbox(),
@@ -218,7 +226,8 @@
             this.renderer.triggerShake(4.5, 0.14);
           }
         },
-        this.collision
+        this.collision,
+        obstacles
       );
       this._notifyHudUpdate();
       this.input.endFrame();

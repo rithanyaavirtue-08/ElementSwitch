@@ -157,12 +157,13 @@
     }
 
     /**
-     * Resolve collisions between the player, projectiles, and moving arena blockers.
+     * Resolve collisions between the player, projectiles, and moving barriers / solid rock obstacles.
      * @param {ElementSwitch.Player} player
      * @param {ElementSwitch.ProjectileManager} projectileManager
      * @param {Array<object>} blockers
+     * @param {(blocker: object, knockDir: number) => void} [onHazardTouch]
      */
-    resolveBlockerCollisions(player, projectileManager, blockers) {
+    resolveBlockerCollisions(player, projectileManager, blockers, onHazardTouch = null) {
       if (!blockers || blockers.length === 0) return;
 
       if (player && player.alive) {
@@ -189,6 +190,10 @@
             }
           }
           this.clampToArena(player);
+
+          if (b.isHazard && player.invulnTimer <= 0 && typeof onHazardTouch === "function") {
+            onHazardTouch(b, player.x >= b.x ? 1 : -1);
+          }
         }
       }
 
@@ -201,6 +206,56 @@
               proj.alive = false;
               break;
             }
+          }
+        }
+      }
+    }
+
+    /**
+     * Resolve enemy projectile collisions against arena boundaries, platforms, obstacles, and player.
+     */
+    resolveEnemyProjectiles(enemyProjectiles, player, platforms, blockers, onPlayerHit) {
+      if (!enemyProjectiles || enemyProjectiles.length === 0) return;
+      const cfg = ElementSwitch.CONFIG;
+
+      for (const ep of enemyProjectiles) {
+        if (!ep.alive) continue;
+
+        if (
+          ep.x - ep.radius <= 0 ||
+          ep.x + ep.radius >= cfg.canvasWidth ||
+          ep.y - ep.radius <= 0 ||
+          ep.y + ep.radius >= cfg.floorY
+        ) {
+          ep.alive = false;
+          continue;
+        }
+
+        let blocked = false;
+        for (const b of blockers || []) {
+          if (this.circleIntersectsBox(ep.x, ep.y, ep.radius, b)) {
+            ep.alive = false;
+            blocked = true;
+            break;
+          }
+        }
+        if (blocked) continue;
+
+        for (const plat of platforms || []) {
+          const withinX = ep.x + ep.radius * 0.5 >= plat.x && ep.x - ep.radius * 0.5 <= plat.x + plat.width;
+          const hitsSlab = ep.y + ep.radius >= plat.y && ep.y - ep.radius <= plat.y + 10;
+          if (withinX && hitsSlab) {
+            ep.alive = false;
+            blocked = true;
+            break;
+          }
+        }
+        if (blocked) continue;
+
+        if (player && player.alive && this.circleIntersectsBox(ep.x, ep.y, ep.radius, player)) {
+          ep.alive = false;
+          if (typeof onPlayerHit === "function") {
+            onPlayerHit(ep, ep.vx >= 0 ? 1 : -1);
           }
         }
       }

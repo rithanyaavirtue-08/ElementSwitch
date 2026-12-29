@@ -94,6 +94,12 @@
       this.shieldFlash = 0;
       this.slowTimer = 0;
       this.requireWeakness = false;
+      this.aiEnabled = false;
+      this.aiState = "patrol";
+      this.aiCooldown = 1.2 + Math.random() * 1.4;
+      this.telegraphTimer = 0;
+      this.attackTimer = 0;
+      this.attackVx = 0;
       this.knockbackVx = 0;
       this.lastHitAttackId = -1;
     }
@@ -143,7 +149,7 @@
       return { damage, effectiveness, defeated: !this.alive };
     }
 
-    update(dt) {
+    update(dt, player = null, onEnemyAttack = null, wave = 1) {
       if (!this.alive) return;
       this.animTime += dt;
       this.displayHp += (this.hp - this.displayHp) * Math.min(1, dt * 8);
@@ -157,13 +163,65 @@
       if (this.slowTimer > 0) {
         this.slowTimer = Math.max(0, this.slowTimer - dt);
       }
+      if (this.aiCooldown > 0) {
+        this.aiCooldown = Math.max(0, this.aiCooldown - dt);
+      }
 
       const activeSpeed = this.slowTimer > 0 ? this.speed * 0.45 : this.speed;
+      const baseCooldown = Math.max(1.65, 2.6 - (wave - 2) * 0.18);
 
-      // Patrol + knockback decay
+      // Knockback overrides AI temporarily
       if (Math.abs(this.knockbackVx) > 4) {
         this.x += this.knockbackVx * dt;
         this.knockbackVx *= Math.pow(0.03, dt);
+        this.aiState = "patrol";
+        this.telegraphTimer = 0;
+        this.attackTimer = 0;
+      } else if (this.aiEnabled && player && player.alive) {
+        this.knockbackVx = 0;
+        const dx = player.x - this.x;
+        const dy = Math.abs(player.y - this.y);
+        const dist = Math.abs(dx);
+
+        if (this.aiState === "telegraph") {
+          this.facing = dx >= 0 ? 1 : -1;
+          this.telegraphTimer -= dt;
+          if (this.telegraphTimer <= 0) {
+            if (this.typeId === "ice") {
+              if (typeof onEnemyAttack === "function") {
+                onEnemyAttack({ type: "frostBolt", enemy: this });
+              }
+              this.aiState = "patrol";
+              this.aiCooldown = baseCooldown;
+            } else {
+              this.aiState = "attack";
+              this.attackTimer = this.typeId === "lightning" ? 0.28 : 0.34;
+              const dashSpeed = this.typeId === "lightning" ? 360 : 265;
+              this.attackVx = this.facing * (this.slowTimer > 0 ? dashSpeed * 0.6 : dashSpeed);
+            }
+          }
+        } else if (this.aiState === "attack") {
+          this.x += this.attackVx * dt;
+          this.attackTimer -= dt;
+          if (this.attackTimer <= 0) {
+            this.aiState = "patrol";
+            this.attackVx = 0;
+            this.aiCooldown = baseCooldown;
+          }
+        } else {
+          // Patrol + player-aware pursuit
+          if (this.typeId !== "ice" && dy < 110 && dist < 245 && dist > 20) {
+            this.facing = dx >= 0 ? 1 : -1;
+          }
+          this.x += this.facing * activeSpeed * dt;
+
+          const canRange = this.typeId === "ice" && dist < 390;
+          const canRush = this.typeId !== "ice" && dy < 95 && dist < 195 && dist > 36;
+          if (this.aiCooldown <= 0 && (canRange || canRush)) {
+            this.aiState = "telegraph";
+            this.telegraphTimer = this.typeId === "lightning" ? 0.36 : 0.45;
+          }
+        }
       } else {
         this.knockbackVx = 0;
         this.x += this.facing * activeSpeed * dt;
@@ -172,9 +230,11 @@
       if (this.x <= this.patrolMinX) {
         this.x = this.patrolMinX;
         this.facing = 1;
+        if (this.aiState === "attack") this.aiState = "patrol";
       } else if (this.x >= this.patrolMaxX) {
         this.x = this.patrolMaxX;
         this.facing = -1;
+        if (this.aiState === "attack") this.aiState = "patrol";
       }
 
       const hoverOffset = this.def.hover ? Math.sin(this.animTime * 3.5) * 6 - 6 : 0;
@@ -230,6 +290,23 @@
         ctx.beginPath();
         ctx.arc(this.x, this.y, Math.max(this.halfWidth, this.halfHeight) + 6, 0, Math.PI * 2);
         ctx.stroke();
+        ctx.restore();
+      }
+
+      // Attack telegraph charge ring + alert symbol
+      if (this.aiState === "telegraph") {
+        ctx.save();
+        ctx.strokeStyle = def.coreColor;
+        ctx.lineWidth = 2.4;
+        ctx.globalAlpha = 0.85;
+        ctx.beginPath();
+        ctx.arc(this.x, this.y, 18 + this.telegraphTimer * 32, 0, Math.PI * 2);
+        ctx.stroke();
+
+        ctx.fillStyle = "#fde047";
+        ctx.font = "800 15px 'Segoe UI', system-ui, sans-serif";
+        ctx.textAlign = "center";
+        ctx.fillText("!", this.x, this.y - this.halfHeight - 44);
         ctx.restore();
       }
 
@@ -428,6 +505,7 @@
       this.platforms = platforms;
       this.elementMap = ELEMENT_BY_ID();
       this.enemies = [];
+      this.enemyProjectiles = [];
       this.popups = [];
       this.particles = [];
       this.wave = 1;
@@ -543,6 +621,7 @@
           enemy.speed = Math.round(enemy.speed * 0.42);
           enemy.contactDamage = 5;
           enemy.requireWeakness = false;
+          enemy.aiEnabled = false;
         }
       } else {
         const scale = 1 + (this.wave - 2) * 0.14;
@@ -553,6 +632,7 @@
           enemy.displayHp = enemy.maxHp;
           enemy.speed = Math.round(enemy.speed * speedMult);
           enemy.requireWeakness = true;
+          enemy.aiEnabled = true;
         }
       }
     }
@@ -627,6 +707,7 @@
       }
       this.popups = [];
       this.particles = [];
+      this.enemyProjectiles = [];
       this.spawnWave();
     }
 
@@ -651,7 +732,25 @@
       }
     }
 
-    update(dt, attackHitbox, projectileManager = null, player = null, onCombatEvent = null, collision = null) {
+    _spawnFrostBolt(enemy, player) {
+      if (!player) return;
+      const dx = player.x - enemy.x;
+      const dy = player.y - enemy.y;
+      const dist = Math.max(1, Math.hypot(dx, dy));
+      const speed = Math.min(340, 275 + (this.wave - 2) * 18);
+      this.enemyProjectiles.push({
+        x: enemy.x + enemy.facing * 18,
+        y: enemy.y - 2,
+        vx: (dx / dist) * speed,
+        vy: (dy / dist) * speed,
+        radius: 7,
+        damage: 12,
+        color: "#38bdf8",
+        alive: true,
+      });
+    }
+
+    update(dt, attackHitbox, projectileManager = null, player = null, onCombatEvent = null, collision = null, obstacles = []) {
       const col = collision || new ElementSwitch.CollisionSystem();
       const ch = ElementSwitch.CONFIG.challenge;
 
@@ -676,15 +775,66 @@
         );
       }
 
-      // 3. Update living enemies & clamp to arena boundaries
+      // 3. Update living enemies (AI + patrol) & clamp to arena boundaries
       let aliveCount = 0;
       for (const enemy of this.enemies) {
         if (enemy.alive) {
           aliveCount += 1;
           if (!this.timedOut) {
-            enemy.update(dt);
+            enemy.update(
+              dt,
+              player,
+              (evt) => {
+                if (evt.type === "frostBolt") {
+                  this._spawnFrostBolt(evt.enemy, player);
+                }
+              },
+              this.wave
+            );
             col.clampToArena(enemy);
           }
+        }
+      }
+
+      // 3b. Update & resolve enemy projectiles against obstacles, platforms, and player
+      for (let i = this.enemyProjectiles.length - 1; i >= 0; i -= 1) {
+        const ep = this.enemyProjectiles[i];
+        ep.x += ep.vx * dt;
+        ep.y += ep.vy * dt;
+        if (!ep.alive) {
+          this.enemyProjectiles.splice(i, 1);
+        }
+      }
+
+      if (!this.timedOut) {
+        col.resolveEnemyProjectiles(
+          this.enemyProjectiles,
+          player,
+          this.platforms,
+          obstacles,
+          (ep, knockDir) => {
+            if (player.takeDamage(ep.damage, knockDir)) {
+              this.popups.push({
+                x: player.x,
+                y: player.y - player.halfHeight - 16,
+                vy: -52,
+                life: 0.75,
+                maxLife: 0.75,
+                label: `-${ep.damage}`,
+                color: "#38bdf8",
+                scale: 1.15,
+              });
+              if (typeof onCombatEvent === "function") {
+                onCombatEvent({ playerDamaged: true });
+              }
+            }
+          }
+        );
+      }
+
+      for (let i = this.enemyProjectiles.length - 1; i >= 0; i -= 1) {
+        if (!this.enemyProjectiles[i].alive) {
+          this.enemyProjectiles.splice(i, 1);
         }
       }
 
@@ -766,6 +916,22 @@
     render(ctx, assets, activePlayerElementId) {
       for (const enemy of this.enemies) {
         enemy.render(ctx, assets, activePlayerElementId, this.elementMap);
+      }
+
+      for (const ep of this.enemyProjectiles) {
+        if (!ep.alive) continue;
+        ctx.save();
+        ctx.shadowColor = ep.color;
+        ctx.shadowBlur = 12;
+        ctx.fillStyle = ep.color;
+        ctx.beginPath();
+        ctx.arc(ep.x, ep.y, ep.radius, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.fillStyle = "#e0f2fe";
+        ctx.beginPath();
+        ctx.arc(ep.x, ep.y, ep.radius * 0.45, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.restore();
       }
 
       for (const pt of this.particles) {

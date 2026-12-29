@@ -65,13 +65,13 @@
         { x: 585, y: 210, width: 130, height: 18, hasChains: false },
       ];
 
-      // Faceted rock formations along floor and outcrops
+      // Faceted rock formations along floor and outcrops (large flanking boulders are solid cover)
       this.rocks = [
-        { x: 46, y: 468, w: 68, h: 42, peaks: [0.22, 0.56, 0.85] },
-        { x: 168, y: 468, w: 46, h: 26, peaks: [0.3, 0.72] },
-        { x: 744, y: 468, w: 54, h: 30, peaks: [0.28, 0.68] },
-        { x: 842, y: 468, w: 78, h: 48, peaks: [0.18, 0.5, 0.82] },
-        { x: 416, y: 292, w: 34, h: 16, peaks: [0.35, 0.7] },
+        { x: 46, y: 468, w: 68, h: 42, peaks: [0.22, 0.56, 0.85], solid: true },
+        { x: 168, y: 468, w: 46, h: 26, peaks: [0.3, 0.72], solid: false },
+        { x: 744, y: 468, w: 54, h: 30, peaks: [0.28, 0.68], solid: false },
+        { x: 842, y: 468, w: 78, h: 48, peaks: [0.18, 0.5, 0.82], solid: true },
+        { x: 416, y: 292, w: 34, h: 16, peaks: [0.35, 0.7], solid: false },
       ];
 
       // Decorative fantasy props: rune obelisks, crystal clusters, and braziers
@@ -93,11 +93,12 @@
         { x: 748, y: 468 },
       ];
 
-      // Moving blockers active in Level 2+ Element Challenges
+      // Moving barriers active in Level 2+ (4th floor sweeper unlocks at Level 3+)
       this.blockers = [
-        { baseX: 326, baseY: 335, x: 326, y: 335, halfWidth: 16, halfHeight: 36, axis: "y", range: 86, speed: 1.85, phase: 0 },
-        { baseX: 634, baseY: 335, x: 634, y: 335, halfWidth: 16, halfHeight: 36, axis: "y", range: 86, speed: 1.85, phase: Math.PI },
-        { baseX: 480, baseY: 178, x: 480, y: 178, halfWidth: 28, halfHeight: 14, axis: "x", range: 92, speed: 2.1, phase: 0.7 },
+        { baseX: 326, baseY: 335, x: 326, y: 335, halfWidth: 16, halfHeight: 36, axis: "y", range: 86, speed: 1.85, phase: 0, minWave: 2 },
+        { baseX: 634, baseY: 335, x: 634, y: 335, halfWidth: 16, halfHeight: 36, axis: "y", range: 86, speed: 1.85, phase: Math.PI, minWave: 2 },
+        { baseX: 480, baseY: 178, x: 480, y: 178, halfWidth: 28, halfHeight: 14, axis: "x", range: 92, speed: 2.1, phase: 0.7, minWave: 2 },
+        { baseX: 480, baseY: 444, x: 480, y: 444, halfWidth: 20, halfHeight: 20, axis: "x", range: 130, speed: 2.35, phase: 1.4, minWave: 3, isHazard: true },
       ];
       this._blockerTime = 0;
 
@@ -152,13 +153,39 @@
       return motes;
     }
 
-    /** Animate background motes, mist bands, and Level 2+ moving blockers. */
-    update(dt, blockersActive = false) {
+    /** Return active moving barriers + solid rock obstacles for the given wave. */
+    getActiveObstacles(wave) {
+      const list = [];
+      for (const b of this.blockers) {
+        if (wave >= b.minWave) {
+          list.push(b);
+        }
+      }
+      if (wave >= 2) {
+        for (const r of this.rocks) {
+          if (r.solid) {
+            list.push({
+              x: r.x + r.w / 2,
+              y: r.y - r.h * 0.42,
+              halfWidth: r.w * 0.42,
+              halfHeight: r.h * 0.42,
+              isRock: true,
+            });
+          }
+        }
+      }
+      return list;
+    }
+
+    /** Animate background motes, mist bands, and Level 2+ moving barriers. */
+    update(dt, wave = 1) {
       const cfg = ElementSwitch.CONFIG;
-      if (blockersActive) {
+      if (wave >= 2) {
         this._blockerTime += dt;
+        const speedScale = Math.min(1.35, 1 + (wave - 2) * 0.1);
         for (const b of this.blockers) {
-          const offset = Math.sin(this._blockerTime * b.speed + b.phase) * b.range;
+          if (wave < b.minWave) continue;
+          const offset = Math.sin(this._blockerTime * b.speed * speedScale + b.phase) * b.range;
           b.x = b.axis === "x" ? b.baseX + offset : b.baseX;
           b.y = b.axis === "y" ? b.baseY + offset : b.baseY;
         }
@@ -346,7 +373,7 @@
     renderArena(ctx, state) {
       const cfg = ElementSwitch.CONFIG;
       const realm = this.currentRealm;
-      const { player, elapsedTime, isTraining } = state;
+      const { player, elapsedTime, isTraining, wave = 1 } = state;
       const elem = player.currentElement;
 
       this._renderObelisks(ctx, realm, elem, elapsedTime);
@@ -356,7 +383,7 @@
       this._renderFloor(ctx, cfg, realm, elem);
       this._renderPlatforms(ctx, realm, elem);
       if (!isTraining) {
-        this._renderBlockers(ctx, realm, elem);
+        this._renderBlockers(ctx, realm, elem, wave);
       }
       this._renderRocks(ctx, realm);
       this._renderCrystals(ctx, realm, elem, elapsedTime);
@@ -555,16 +582,18 @@
       }
     }
 
-    /** Render moving rune monolith blockers during Level 2+ Element Challenges. */
-    _renderBlockers(ctx, realm, elem) {
+    /** Render moving rune monolith barriers active for the current wave. */
+    _renderBlockers(ctx, realm, elem, wave = 2) {
       for (const b of this.blockers) {
+        if (wave < b.minWave) continue;
         ctx.save();
         ctx.translate(b.x, b.y);
 
+        const borderColor = b.isHazard ? "#f97316" : realm.accentGlow;
         ctx.fillStyle = realm.platformBody;
-        ctx.strokeStyle = realm.accentGlow;
-        ctx.shadowColor = realm.accentGlow;
-        ctx.shadowBlur = 10;
+        ctx.strokeStyle = borderColor;
+        ctx.shadowColor = borderColor;
+        ctx.shadowBlur = b.isHazard ? 14 : 10;
         ctx.lineWidth = 2;
         ctx.beginPath();
         ctx.roundRect(-b.halfWidth, -b.halfHeight, b.halfWidth * 2, b.halfHeight * 2, 6);
@@ -573,8 +602,8 @@
 
         // Inner pulsing rune core
         ctx.shadowBlur = 0;
-        ctx.strokeStyle = elem.color;
-        ctx.globalAlpha = 0.7;
+        ctx.strokeStyle = b.isHazard ? "#fde047" : elem.color;
+        ctx.globalAlpha = 0.72;
         ctx.lineWidth = 1.6;
         ctx.beginPath();
         ctx.roundRect(-b.halfWidth + 5, -b.halfHeight + 5, b.halfWidth * 2 - 10, b.halfHeight * 2 - 10, 3);

@@ -146,6 +146,7 @@
         player,
         elapsedTime,
         isTraining: Boolean(enemyManager && enemyManager.isTrainingLevel),
+        wave: enemyManager ? enemyManager.wave : 1,
       });
       if (enemyManager) {
         enemyManager.render(ctx, this.assets, player.currentElement.id);
