@@ -32,10 +32,12 @@
     challenge: {
       trainingDurationSeconds: 90,
       baseTimeSeconds: 45,
+      bossDurationSeconds: 60,
       timeStepPerLevel: 4,
       minTimeSeconds: 25,
       weakHitBonus: 25,
       enemyDefeatScore: 100,
+      bossDefeatScore: 500,
       timeBonusPerSecond: 10,
       levelClearBonus: 150,
     },

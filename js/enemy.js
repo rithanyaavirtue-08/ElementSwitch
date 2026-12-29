@@ -498,6 +498,7 @@
 
   const BEST_SCORE_KEY = "elementswitch_best_score";
   const LEVEL2_UNLOCK_KEY = "elementswitch_level2_unlocked";
+  const LEVEL3_UNLOCK_KEY = "elementswitch_level3_unlocked";
 
   /** Manages wave spawning, challenge countdowns, scoring, combat hits, and defeat bursts. */
   class EnemyManager {
@@ -513,9 +514,12 @@
       this.score = 0;
       this.bestScore = this._loadBestScore();
       this.level2Unlocked = this._loadLevel2Unlocked();
+      this.level3Unlocked = this._loadLevel3Unlocked();
+      this.boss = null;
       this.respawnTimer = 0;
       this.waveCleared = false;
       this.level1Victory = false;
+      this.bossVictory = false;
       this.timedOut = false;
       this.challengeTimeLeft = this.getChallengeDuration(1);
       this.levelBannerText = "";
@@ -527,6 +531,10 @@
 
     get isTrainingLevel() {
       return this.wave === 1;
+    }
+
+    get isBossLevel() {
+      return this.wave === 3;
     }
 
     /** Record that the player has tried a given element during training. */
@@ -584,6 +592,22 @@
       }
     }
 
+    _loadLevel3Unlocked() {
+      try {
+        return window.localStorage.getItem(LEVEL3_UNLOCK_KEY) === "1";
+      } catch (_) {
+        return false;
+      }
+    }
+
+    _saveLevel3Unlocked() {
+      try {
+        window.localStorage.setItem(LEVEL3_UNLOCK_KEY, "1");
+      } catch (_) {
+        // Ignore storage restrictions
+      }
+    }
+
     /** Add points to score and update bestScore if exceeded. */
     addScore(points) {
       if (points <= 0) return;
@@ -598,14 +622,24 @@
     getChallengeDuration(level) {
       const ch = ElementSwitch.CONFIG.challenge;
       if (level === 1) return ch.trainingDurationSeconds;
+      if (level === 3) return ch.bossDurationSeconds;
       return Math.max(ch.minTimeSeconds, ch.baseTimeSeconds - (level - 2) * ch.timeStepPerLevel);
     }
 
-    /** Spawn all 3 elemental enemy types (beginner training stats in Level 1). */
+    /** Spawn Level 1 training enemies, Level 2+ challenge waves, or Level 3 Boss. */
     spawnWave() {
       const floorY = ElementSwitch.CONFIG.floorY;
       const centerPlat = this.platforms[1] || { x: 382, y: 292, width: 196 };
 
+      if (this.isBossLevel && ElementSwitch.Boss) {
+        this.boss = new ElementSwitch.Boss(ElementSwitch.CONFIG.canvasWidth * 0.72, floorY);
+        this.enemies = [this.boss];
+        this.level3Unlocked = true;
+        this._saveLevel3Unlocked();
+        return;
+      }
+
+      this.boss = null;
       this.enemies = [
         new Enemy("fire", 170, floorY, 45, 360),
         new Enemy("ice", centerPlat.x + centerPlat.width / 2, centerPlat.y, centerPlat.x, centerPlat.x + centerPlat.width),
@@ -696,12 +730,19 @@
       this.respawnTimer = 0;
       this.waveCleared = false;
       this.level1Victory = false;
+      this.bossVictory = false;
       this.timedOut = false;
       this.challengeTimeLeft = this.getChallengeDuration(levelNumber);
-      this.levelBannerText = levelNumber >= 2
-        ? `LEVEL ${levelNumber}: SWITCH TO WEAKNESS TO DEFEAT!`
-        : "";
-      this.levelBannerTimer = levelNumber >= 2 ? 2.4 : 0;
+      if (levelNumber === 3) {
+        this.levelBannerText = "LEVEL 3 BOSS: ELEMENTAL ARCHON!";
+        this.levelBannerTimer = 2.4;
+      } else if (levelNumber >= 2) {
+        this.levelBannerText = `LEVEL ${levelNumber}: SWITCH TO WEAKNESS TO DEFEAT!`;
+        this.levelBannerTimer = 2.4;
+      } else {
+        this.levelBannerText = "";
+        this.levelBannerTimer = 0;
+      }
       if (levelNumber === 1) {
         this.usedElements = new Set(["fire"]);
       }
@@ -727,8 +768,61 @@
       }
       if (result.defeated) {
         this.defeatedCount += 1;
-        this.addScore(ch.enemyDefeatScore);
+        this.addScore(enemy.isBoss ? ch.bossDefeatScore : ch.enemyDefeatScore);
         this._spawnDefeatBurst(enemy);
+      }
+    }
+
+    _handleBossEvent(evt, player, onCombatEvent) {
+      const boss = evt.boss;
+      const color = boss.currentPhase.color;
+
+      if (evt.type === "bossShift") {
+        this.levelBannerText = `BOSS SHIFTED: ${evt.phase.title}!`;
+        this.levelBannerTimer = 1.4;
+        if (typeof onCombatEvent === "function") {
+          onCombatEvent({ effectiveness: "weak" });
+        }
+      } else if (evt.type === "barrage" && player) {
+        const baseAngle = Math.atan2(player.y - boss.y, player.x - boss.x);
+        for (const offset of [-0.28, -0.09, 0.09, 0.28]) {
+          const ang = baseAngle + offset;
+          this.enemyProjectiles.push({
+            x: boss.x,
+            y: boss.y,
+            vx: Math.cos(ang) * 280,
+            vy: Math.sin(ang) * 280,
+            radius: 8,
+            damage: 13,
+            color,
+            alive: true,
+          });
+        }
+      } else if (evt.type === "skyDrop") {
+        this.enemyProjectiles.push({
+          x: evt.x,
+          y: 12,
+          vx: 0,
+          vy: 335,
+          radius: 9,
+          damage: 14,
+          color,
+          alive: true,
+        });
+      } else if (evt.type === "nova") {
+        for (let i = 0; i < 6; i += 1) {
+          const ang = (Math.PI * 2 * i) / 6;
+          this.enemyProjectiles.push({
+            x: boss.x,
+            y: boss.y,
+            vx: Math.cos(ang) * 240,
+            vy: Math.sin(ang) * 240,
+            radius: 8,
+            damage: 12,
+            color,
+            alive: true,
+          });
+        }
       }
     }
 
@@ -775,22 +869,26 @@
         );
       }
 
-      // 3. Update living enemies (AI + patrol) & clamp to arena boundaries
+      // 3. Update living enemies & Boss AI, clamp to arena boundaries
       let aliveCount = 0;
       for (const enemy of this.enemies) {
         if (enemy.alive) {
           aliveCount += 1;
           if (!this.timedOut) {
-            enemy.update(
-              dt,
-              player,
-              (evt) => {
-                if (evt.type === "frostBolt") {
-                  this._spawnFrostBolt(evt.enemy, player);
-                }
-              },
-              this.wave
-            );
+            if (enemy.isBoss) {
+              enemy.update(dt, player, (evt) => this._handleBossEvent(evt, player, onCombatEvent));
+            } else {
+              enemy.update(
+                dt,
+                player,
+                (evt) => {
+                  if (evt.type === "frostBolt") {
+                    this._spawnFrostBolt(evt.enemy, player);
+                  }
+                },
+                this.wave
+              );
+            }
             col.clampToArena(enemy);
           }
         }
@@ -863,12 +961,13 @@
       }
 
       // 6. Challenge countdown & level-clear progression
-      if (aliveCount > 0 && player && player.alive && !this.timedOut && !this.level1Victory) {
+      const paused = this.timedOut || this.level1Victory || this.bossVictory;
+      if (aliveCount > 0 && player && player.alive && !paused) {
         this.challengeTimeLeft = Math.max(0, this.challengeTimeLeft - dt);
         if (this.challengeTimeLeft <= 0) {
           this.timedOut = true;
         }
-      } else if (aliveCount === 0 && player && player.alive && !this.timedOut) {
+      } else if (aliveCount === 0 && player && player.alive && !paused) {
         if (!this.waveCleared) {
           this.waveCleared = true;
           const timeBonus = Math.ceil(this.challengeTimeLeft) * ch.timeBonusPerSecond + ch.levelClearBonus;
@@ -878,13 +977,17 @@
             this.level1Victory = true;
             this.level2Unlocked = true;
             this._saveLevel2Unlocked();
+          } else if (this.isBossLevel) {
+            this.bossVictory = true;
+            this.level3Unlocked = true;
+            this._saveLevel3Unlocked();
           } else {
             this.levelBannerText = `CHALLENGE ${this.wave} CLEAR! +${timeBonus} PTS`;
             this.levelBannerTimer = 1.8;
           }
         }
 
-        if (!this.level1Victory) {
+        if (!this.level1Victory && !this.bossVictory) {
           this.respawnTimer += dt;
           if (this.respawnTimer >= 1.2) {
             this.respawnTimer = 0;

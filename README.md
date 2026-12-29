@@ -75,6 +75,12 @@ An HTML5 Canvas elemental action/switching game built phase by phase.
   - **Frost Wraith**: Fires aimed **Frost Bolts** that can be dodged or blocked using platforms, rocks, and moving barriers.
   - **Storm Stalker**: Executes rapid telegraphed **Volt Dashes**.
 
+## Phases 15 & 16: Level 3 Boss Battle (Elemental Archon)
+- Added [js/boss.js](js/boss.js) featuring the **Elemental Archon** boss (`450 HP`, `60s` limited-time battle).
+- Implemented **dynamic element & weakness shifting** every `8.5s` and at `66%` / `33%` HP thresholds (**Pyro** → weak to Ice `[2]`, **Cryo** → weak to Lightning `[3]`, **Volt** → weak to Fire `[1]`).
+- Implemented **4 Boss attack patterns & specials**: **Elemental Fan Barrage**, **Sky Drop Warning Beams**, **Titan Charge**, and **Phase-Shift Radial Nova**.
+- Added a dedicated bottom-center **Boss Health & Changing Weakness HUD Bar** in [js/renderer.js](js/renderer.js), overhead weakness badges, and a **Boss Defeated Victory Screen** with Replay Boss & New Run controls.
+
 ## Project Structure
 ```text
 ElementSwitch/
@@ -88,6 +94,7 @@ ElementSwitch/
 │   ├── environment.js
 │   ├── collision.js
 │   ├── projectiles.js
+│   ├── boss.js
 │   ├── enemy.js
 │   ├── player.js
 │   ├── renderer.js

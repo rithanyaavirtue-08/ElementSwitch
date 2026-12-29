@@ -311,10 +311,16 @@
         ctx.stroke();
 
         ctx.textAlign = "center";
-        ctx.fillStyle = enemyManager.isTrainingLevel ? "#86efac" : "#facc15";
+        ctx.fillStyle = enemyManager.isTrainingLevel
+          ? "#86efac"
+          : enemyManager.isBossLevel
+          ? "#f87171"
+          : "#facc15";
         ctx.font = "700 10px 'Segoe UI', system-ui, sans-serif";
         const levelLabel = enemyManager.isTrainingLevel
           ? "LVL 1 • TRAINING"
+          : enemyManager.isBossLevel
+          ? "LVL 3 • BOSS BATTLE"
           : `LVL ${enemyManager.wave} • CHALLENGE`;
         ctx.fillText(levelLabel, cfg.canvasWidth / 2, tcY + 16);
 
@@ -436,6 +442,11 @@
           rowY += 14;
         }
 
+        // Level 3 Boss Health & Changing Weakness Bar (bottom floor strip)
+        if (enemyManager.boss && enemyManager.boss.alive) {
+          this._renderBossHudBar(ctx, cfg, enemyManager.boss, elements);
+        }
+
         // Challenge Level Clear Celebration Banner
         if (enemyManager.levelBannerTimer > 0 && enemyManager.levelBannerText) {
           const bAlpha = Math.min(1, enemyManager.levelBannerTimer * 1.6);
@@ -469,7 +480,7 @@
 
       // Game Over / Challenge Timeout overlay
       const isEnded = !player.alive || (enemyManager && enemyManager.timedOut);
-      const isVictory = enemyManager && enemyManager.level1Victory;
+      const isVictory = enemyManager && (enemyManager.level1Victory || enemyManager.bossVictory);
       if (isEnded && !isVictory) {
         const timedOut = enemyManager && enemyManager.timedOut && player.alive;
         ctx.fillStyle = "rgba(6, 9, 18, 0.76)";
@@ -499,6 +510,89 @@
         ctx.textAlign = "left";
       }
 
+      ctx.restore();
+    }
+
+    _renderBossHudBar(ctx, cfg, boss, elements) {
+      const elemMap = new Map(elements.map((e) => [e.id, e]));
+      const phase = boss.currentPhase;
+      const weakElem = elemMap.get(boss.weaknessId);
+
+      const bw = 620;
+      const bh = 50;
+      const bx = (cfg.canvasWidth - bw) / 2;
+      const by = cfg.floorY + 12;
+
+      ctx.save();
+      ctx.fillStyle = "rgba(8, 12, 24, 0.9)";
+      ctx.strokeStyle = phase.color;
+      ctx.lineWidth = 1.8;
+      ctx.beginPath();
+      ctx.roundRect(bx, by, bw, bh, 10);
+      ctx.fill();
+      ctx.stroke();
+
+      // Boss Name & Shifting Element Countdown
+      ctx.fillStyle = "#f8fafc";
+      ctx.font = "800 12px 'Segoe UI', system-ui, sans-serif";
+      ctx.fillText(`BOSS: ${boss.name.toUpperCase()}`, bx + 14, by + 18);
+
+      ctx.fillStyle = phase.color;
+      ctx.font = "700 10.5px ui-monospace, Consolas, monospace";
+      const shiftSec = Math.ceil(boss.shiftRemaining);
+      ctx.fillText(`${phase.title}  •  SHIFT IN ${shiftSec}s`, bx + 205, by + 18);
+
+      // Weakness Indicator on right side of Boss HUD bar
+      if (weakElem) {
+        ctx.textAlign = "right";
+        ctx.fillStyle = weakElem.color;
+        ctx.font = "800 11.5px ui-monospace, Consolas, monospace";
+        ctx.fillText(`WEAKNESS: [${weakElem.key}] ${weakElem.name.toUpperCase()}`, bx + bw - 14, by + 18);
+        ctx.textAlign = "left";
+      }
+
+      // Boss Health Bar + 66%/33% phase notches
+      const barX = bx + 14;
+      const barY = by + 26;
+      const barW = bw - 28;
+      const barH = 14;
+      const hpRatio = Math.max(0, boss.hp / boss.maxHp);
+      const trailRatio = Math.max(hpRatio, boss.displayHp / boss.maxHp);
+
+      ctx.fillStyle = "rgba(255, 255, 255, 0.1)";
+      ctx.beginPath();
+      ctx.roundRect(barX, barY, barW, barH, 5);
+      ctx.fill();
+
+      if (trailRatio > hpRatio) {
+        ctx.fillStyle = "rgba(255, 255, 255, 0.68)";
+        ctx.beginPath();
+        ctx.roundRect(barX + 1, barY + 1, Math.max(4, (barW - 2) * trailRatio), barH - 2, 4);
+        ctx.fill();
+      }
+      if (hpRatio > 0) {
+        ctx.fillStyle = phase.color;
+        ctx.beginPath();
+        ctx.roundRect(barX + 1, barY + 1, Math.max(4, (barW - 2) * hpRatio), barH - 2, 4);
+        ctx.fill();
+      }
+
+      // 33% & 66% threshold notches
+      ctx.strokeStyle = "rgba(8, 12, 24, 0.75)";
+      ctx.lineWidth = 2;
+      for (const frac of [0.33, 0.66]) {
+        const nx = barX + barW * frac;
+        ctx.beginPath();
+        ctx.moveTo(nx, barY);
+        ctx.lineTo(nx, barY + barH);
+        ctx.stroke();
+      }
+
+      ctx.fillStyle = "#f8fafc";
+      ctx.font = "700 10px ui-monospace, Consolas, monospace";
+      ctx.textAlign = "center";
+      ctx.fillText(`${boss.hp} / ${boss.maxHp} HP`, barX + barW / 2, barY + 10.5);
+      ctx.textAlign = "left";
       ctx.restore();
     }
 

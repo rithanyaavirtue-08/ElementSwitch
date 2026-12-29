@@ -116,7 +116,13 @@
     const koEl = document.getElementById("hudDefeatedStat");
     const timerEl = document.getElementById("hudTimerStat");
     const lvl2Btn = document.getElementById("level2NavBtn");
+    const lvl3Btn = document.getElementById("level3NavBtn");
     const victoryOverlay = document.getElementById("victoryOverlay");
+    const unlockBadge = document.getElementById("victoryUnlockBadge");
+    const victoryTitle = document.getElementById("victoryTitle");
+    const victorySubtitle = document.getElementById("victorySubtitle");
+    const replayBtn = document.getElementById("replayBtn");
+    const nextLevelBtn = document.getElementById("nextLevelBtn");
 
     if (hpEl) hpEl.textContent = `HP ${stats.hp}/${stats.maxHp}`;
     if (scoreEl) scoreEl.textContent = `Score ${stats.score}`;
@@ -130,21 +136,44 @@
 
     if (lvl2Btn) {
       lvl2Btn.disabled = !stats.level2Unlocked;
-      lvl2Btn.textContent = stats.level2Unlocked ? "🔓 Play Lvl 2" : "🔒 Lvl 2";
+      lvl2Btn.textContent = stats.level2Unlocked ? "🔓 Lvl 2" : "🔒 Lvl 2";
       lvl2Btn.title = stats.level2Unlocked
         ? "Jump to unlocked Level 2 Challenge Arena"
         : "Complete Level 1 to unlock Level 2";
     }
 
+    if (lvl3Btn) {
+      lvl3Btn.disabled = !stats.level3Unlocked;
+      lvl3Btn.textContent = stats.level3Unlocked ? "👑 Boss Lvl 3" : "🔒 Boss";
+      lvl3Btn.title = stats.level3Unlocked
+        ? "Jump to Level 3 Boss Battle"
+        : "Reach Level 3 to unlock Boss Battle";
+    }
+
+    const showVictory = Boolean(stats.level1Victory || stats.bossVictory);
     if (victoryOverlay) {
-      victoryOverlay.classList.toggle("hidden", !stats.level1Victory);
-      if (stats.level1Victory) {
+      victoryOverlay.classList.toggle("hidden", !showVictory);
+      if (showVictory) {
         const vScore = document.getElementById("victoryScore");
         const vKo = document.getElementById("victoryDefeated");
         const vBest = document.getElementById("victoryBestScore");
         if (vScore) vScore.textContent = String(stats.score);
         if (vKo) vKo.textContent = String(stats.defeated);
         if (vBest) vBest.textContent = String(stats.bestScore);
+
+        if (stats.bossVictory) {
+          if (unlockBadge) unlockBadge.textContent = "👑 ARCHON VANQUISHED!";
+          if (victoryTitle) victoryTitle.textContent = "BOSS DEFEATED!";
+          if (victorySubtitle) victorySubtitle.textContent = "You mastered Fire, Ice & Lightning!";
+          if (replayBtn) replayBtn.textContent = "↻ Replay Boss (Lvl 3)";
+          if (nextLevelBtn) nextLevelBtn.textContent = "▶ New Run (Lvl 1)";
+        } else {
+          if (unlockBadge) unlockBadge.textContent = "🔓 LEVEL 2 UNLOCKED!";
+          if (victoryTitle) victoryTitle.textContent = "LEVEL 1 VICTORY!";
+          if (victorySubtitle) victorySubtitle.textContent = "Elemental Training Complete";
+          if (replayBtn) replayBtn.textContent = "↻ Replay Level 1";
+          if (nextLevelBtn) nextLevelBtn.textContent = "▶ Next Level (Lvl 2)";
+        }
       }
     }
   }
@@ -167,6 +196,7 @@
     const replayBtn = document.getElementById("replayBtn");
     const nextLevelBtn = document.getElementById("nextLevelBtn");
     const level2NavBtn = document.getElementById("level2NavBtn");
+    const level3NavBtn = document.getElementById("level3NavBtn");
 
     const assets = new ElementSwitch.AssetLoader();
     await assets.loadAll();
@@ -200,13 +230,28 @@
       realmBtn.addEventListener("click", () => game.cycleRealm());
     }
     if (replayBtn) {
-      replayBtn.addEventListener("click", () => game.replayLevel1());
+      replayBtn.addEventListener("click", () => {
+        if (game.enemyManager.bossVictory) {
+          game.replayBossLevel();
+        } else {
+          game.replayLevel1();
+        }
+      });
     }
     if (nextLevelBtn) {
-      nextLevelBtn.addEventListener("click", () => game.startNextLevel());
+      nextLevelBtn.addEventListener("click", () => {
+        if (game.enemyManager.bossVictory) {
+          game.replayLevel1();
+        } else {
+          game.startNextLevel();
+        }
+      });
     }
     if (level2NavBtn) {
       level2NavBtn.addEventListener("click", () => game.startNextLevel());
+    }
+    if (level3NavBtn) {
+      level3NavBtn.addEventListener("click", () => game.startBossLevel());
     }
 
     if (loadingOverlay) {

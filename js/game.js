@@ -102,6 +102,17 @@
       this._beginLevel(2, true);
     }
 
+    /** Jump directly into Level 3 Boss Battle (once unlocked or from victory). */
+    startBossLevel() {
+      if (!this.enemyManager.level3Unlocked && this.enemyManager.wave < 3) return;
+      this._beginLevel(3, false);
+    }
+
+    /** Replay the Level 3 Boss Battle. */
+    replayBossLevel() {
+      this._beginLevel(3, false);
+    }
+
     _notifyHudUpdate() {
       if (typeof this.onHudUpdate === "function") {
         this.onHudUpdate({
@@ -113,7 +124,9 @@
           wave: this.enemyManager.wave,
           timeLeft: this.enemyManager.challengeTimeLeft,
           level1Victory: this.enemyManager.level1Victory,
+          bossVictory: this.enemyManager.bossVictory,
           level2Unlocked: this.enemyManager.level2Unlocked,
+          level3Unlocked: this.enemyManager.level3Unlocked,
         });
       }
     }
@@ -155,6 +168,18 @@
     }
 
     _update(dt) {
+      if (this.enemyManager.bossVictory) {
+        if (this.input.wasAnyJustPressed(["Enter", "Space"])) {
+          this.replayLevel1();
+        } else if (this.input.wasAnyJustPressed(["KeyR"])) {
+          this.replayBossLevel();
+        }
+        this.renderer.updateEffects(dt);
+        this.input.endFrame();
+        this._notifyHudUpdate();
+        return;
+      }
+
       if (this.enemyManager.level1Victory) {
         if (this.input.wasAnyJustPressed(["Enter", "Space"])) {
           this.startNextLevel();
