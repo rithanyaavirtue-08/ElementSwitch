@@ -109,6 +109,24 @@
     }
   }
 
+  /** Update top-bar score, defeated count, HP, and challenge timer pills. */
+  function updateDomStats(stats) {
+    const hpEl = document.getElementById("hudHpStat");
+    const scoreEl = document.getElementById("hudScoreStat");
+    const koEl = document.getElementById("hudDefeatedStat");
+    const timerEl = document.getElementById("hudTimerStat");
+
+    if (hpEl) hpEl.textContent = `HP ${stats.hp}/${stats.maxHp}`;
+    if (scoreEl) scoreEl.textContent = `Score ${stats.score}`;
+    if (koEl) koEl.textContent = `KO ${stats.defeated}`;
+    if (timerEl) {
+      const secs = Math.ceil(stats.timeLeft);
+      const mins = Math.floor(secs / 60);
+      const rem = String(secs % 60).padStart(2, "0");
+      timerEl.textContent = `Lvl ${stats.wave} • ${mins}:${rem}`;
+    }
+  }
+
   /** Update top-bar canvas resolution & DPR badge on resize. */
   function updateViewportBadge(metrics) {
     const badge = document.getElementById("viewportBadge");
@@ -133,6 +151,7 @@
       onElementChange: (elem, idx) => updateHud(elem, idx, hudButtons),
       onViewportChange: updateViewportBadge,
       onRealmChange: updateRealmButton,
+      onHudUpdate: updateDomStats,
     });
 
     hudButtons = setupElementButtons(buttonContainer, game);
@@ -140,7 +159,7 @@
     setupFullscreen(appShell, fullscreenBtn);
     canvas.addEventListener("contextmenu", (e) => e.preventDefault());
     canvas.addEventListener("pointerdown", (e) => {
-      if (!game.player.alive) {
+      if (game.isRunEnded()) {
         game.restart();
         return;
       }

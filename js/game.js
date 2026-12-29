@@ -15,6 +15,7 @@
       this.assets = assets;
       this.onElementChange = callbacks.onElementChange;
       this.onRealmChange = callbacks.onRealmChange;
+      this.onHudUpdate = callbacks.onHudUpdate;
       this.input = new ElementSwitch.InputHandler();
       this.environment = new ElementSwitch.Environment();
       this.collision = new ElementSwitch.CollisionSystem();
@@ -70,13 +71,32 @@
       this._notifyRealmChange();
     }
 
-    /** Reset player, enemies, and projectiles after defeat. */
+    /** Check whether the current run has ended by defeat or timeout. */
+    isRunEnded() {
+      return !this.player.alive || this.enemyManager.timedOut;
+    }
+
+    /** Reset player, enemies, and projectiles after defeat or timeout. */
     restart() {
       const cfg = ElementSwitch.CONFIG;
       this.player.reset(cfg.canvasWidth / 2, cfg.floorY - cfg.player.halfHeight);
       this.projectileManager.projectiles = [];
       this.projectileManager.particles = [];
       this.enemyManager.reset();
+      this._notifyHudUpdate();
+    }
+
+    _notifyHudUpdate() {
+      if (typeof this.onHudUpdate === "function") {
+        this.onHudUpdate({
+          hp: this.player.hp,
+          maxHp: this.player.maxHp,
+          score: this.enemyManager.score,
+          defeated: this.enemyManager.defeatedCount,
+          wave: this.enemyManager.wave,
+          timeLeft: this.enemyManager.challengeTimeLeft,
+        });
+      }
     }
 
     _notifyElementChange() {
@@ -116,9 +136,13 @@
     }
 
     _update(dt) {
-      if (!this.player.alive && this.input.wasAnyJustPressed(["Enter", "Space"])) {
-        this.restart();
+      if (this.isRunEnded()) {
+        if (this.input.wasAnyJustPressed(["Enter", "Space"])) {
+          this.restart();
+        }
+        this.renderer.updateEffects(dt);
         this.input.endFrame();
+        this._notifyHudUpdate();
         return;
       }
 
@@ -160,6 +184,7 @@
         },
         this.collision
       );
+      this._notifyHudUpdate();
       this.input.endFrame();
     }
 

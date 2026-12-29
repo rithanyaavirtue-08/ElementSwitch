@@ -29,6 +29,15 @@
       resistMultiplier: 0.5,
       waveClearHeal: 20,
     },
+    challenge: {
+      baseTimeSeconds: 45,
+      timeStepPerLevel: 4,
+      minTimeSeconds: 25,
+      weakHitBonus: 25,
+      enemyDefeatScore: 100,
+      timeBonusPerSecond: 10,
+      levelClearBonus: 150,
+    },
     elements: [
       {
         id: "fire",

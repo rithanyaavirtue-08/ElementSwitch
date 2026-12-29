@@ -104,7 +104,8 @@ body {
   border-color: rgba(255, 255, 255, 0.24);
 }
 
-.viewport-badge {
+.viewport-badge,
+.hud-stat-pill {
   font-family: ui-monospace, SFMono-Regular, Consolas, monospace;
   font-size: 0.75rem;
   color: var(--text-muted);
@@ -112,6 +113,11 @@ body {
   border: 1px solid var(--border-subtle);
   padding: 5px 10px;
   border-radius: 8px;
+}
+
+.hud-stat-pill {
+  color: var(--text-primary);
+  font-weight: 600;
 }
 
 .status-pill {

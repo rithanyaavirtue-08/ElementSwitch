@@ -388,7 +388,9 @@
     }
   }
 
-  /** Manages wave spawning, combat hit resolution, damage popups, and defeat bursts. */
+  const BEST_SCORE_KEY = "elementswitch_best_score";
+
+  /** Manages wave spawning, challenge countdowns, scoring, combat hits, and defeat bursts. */
   class EnemyManager {
     constructor(platforms = []) {
       this.platforms = platforms;
@@ -398,21 +400,71 @@
       this.particles = [];
       this.wave = 1;
       this.defeatedCount = 0;
+      this.score = 0;
+      this.bestScore = this._loadBestScore();
       this.respawnTimer = 0;
+      this.waveCleared = false;
+      this.timedOut = false;
+      this.challengeTimeLeft = this.getChallengeDuration(1);
+      this.levelBannerText = "";
+      this.levelBannerTimer = 0;
 
       this.spawnWave();
     }
 
-    /** Spawn all 3 elemental enemy types across the battleground. */
+    _loadBestScore() {
+      try {
+        const val = Number(window.localStorage.getItem(BEST_SCORE_KEY));
+        return Number.isFinite(val) && val > 0 ? val : 0;
+      } catch (_) {
+        return 0;
+      }
+    }
+
+    _saveBestScore() {
+      try {
+        window.localStorage.setItem(BEST_SCORE_KEY, String(this.bestScore));
+      } catch (_) {
+        // Ignore storage restrictions
+      }
+    }
+
+    /** Add points to score and update bestScore if exceeded. */
+    addScore(points) {
+      if (points <= 0) return;
+      this.score += points;
+      if (this.score > this.bestScore) {
+        this.bestScore = this.score;
+        this._saveBestScore();
+      }
+    }
+
+    /** Compute challenge level countdown duration (seconds). */
+    getChallengeDuration(level) {
+      const ch = ElementSwitch.CONFIG.challenge;
+      return Math.max(ch.minTimeSeconds, ch.baseTimeSeconds - (level - 1) * ch.timeStepPerLevel);
+    }
+
+    /** Spawn all 3 elemental enemy types scaled to the current challenge level. */
     spawnWave() {
       const floorY = ElementSwitch.CONFIG.floorY;
       const centerPlat = this.platforms[1] || { x: 382, y: 292, width: 196 };
+      const scale = 1 + (this.wave - 1) * 0.12;
 
       this.enemies = [
         new Enemy("fire", 170, floorY, 45, 360),
         new Enemy("ice", centerPlat.x + centerPlat.width / 2, centerPlat.y, centerPlat.x, centerPlat.x + centerPlat.width),
         new Enemy("lightning", 785, floorY, 595, 915),
       ];
+
+      if (this.wave > 1) {
+        for (const enemy of this.enemies) {
+          enemy.maxHp = Math.round(enemy.maxHp * scale);
+          enemy.hp = enemy.maxHp;
+          enemy.displayHp = enemy.maxHp;
+          enemy.speed = Math.round(enemy.speed * Math.min(1.45, 1 + (this.wave - 1) * 0.05));
+        }
+      }
     }
 
     _spawnDefeatBurst(enemy) {
@@ -455,20 +507,31 @@
       });
     }
 
-    /** Reset wave progress and respawn wave 1. */
+    /** Reset challenge wave, timer, and score for a fresh run. */
     reset() {
       this.wave = 1;
       this.defeatedCount = 0;
+      this.score = 0;
       this.respawnTimer = 0;
+      this.waveCleared = false;
+      this.timedOut = false;
+      this.challengeTimeLeft = this.getChallengeDuration(1);
+      this.levelBannerText = "";
+      this.levelBannerTimer = 0;
       this.popups = [];
       this.particles = [];
       this.spawnWave();
     }
 
     _applyHit(enemy, baseDamage, elementId, knockbackDir, onCombatEvent) {
+      const ch = ElementSwitch.CONFIG.challenge;
       const attackerElem = this.elementMap.get(elementId);
       const result = enemy.takeDamage(baseDamage, elementId, knockbackDir);
       if (!result) return;
+
+      if (result.effectiveness === "weak") {
+        this.addScore(ch.weakHitBonus);
+      }
 
       this._addDamagePopup(enemy, result, attackerElem ? attackerElem.color : "#ffffff");
       if (typeof onCombatEvent === "function") {
@@ -476,35 +539,45 @@
       }
       if (result.defeated) {
         this.defeatedCount += 1;
+        this.addScore(ch.enemyDefeatScore);
         this._spawnDefeatBurst(enemy);
       }
     }
 
     update(dt, attackHitbox, projectileManager = null, player = null, onCombatEvent = null, collision = null) {
       const col = collision || new ElementSwitch.CollisionSystem();
+      const ch = ElementSwitch.CONFIG.challenge;
 
-      // 1. Validate & resolve forward melee slash hits
-      col.resolveMeleeHits(player, attackHitbox, this.enemies, (enemy, dmg, elemId, dir) => {
-        this._applyHit(enemy, dmg, elemId, dir, onCombatEvent);
-      });
+      if (this.levelBannerTimer > 0) {
+        this.levelBannerTimer = Math.max(0, this.levelBannerTimer - dt);
+      }
 
-      // 2. Resolve Fire, Ice & Lightning projectile hits, platform impacts & arena bounds
-      col.resolveProjectileCollisions(
-        projectileManager,
-        this.enemies,
-        this.platforms,
-        (enemy, dmg, elemId, dir) => {
+      if (player && player.alive && !this.timedOut) {
+        // 1. Validate & resolve forward melee slash hits
+        col.resolveMeleeHits(player, attackHitbox, this.enemies, (enemy, dmg, elemId, dir) => {
           this._applyHit(enemy, dmg, elemId, dir, onCombatEvent);
-        }
-      );
+        });
+
+        // 2. Resolve Fire, Ice & Lightning projectile hits, platform impacts & arena bounds
+        col.resolveProjectileCollisions(
+          projectileManager,
+          this.enemies,
+          this.platforms,
+          (enemy, dmg, elemId, dir) => {
+            this._applyHit(enemy, dmg, elemId, dir, onCombatEvent);
+          }
+        );
+      }
 
       // 3. Update living enemies & clamp to arena boundaries
       let aliveCount = 0;
       for (const enemy of this.enemies) {
         if (enemy.alive) {
           aliveCount += 1;
-          enemy.update(dt);
-          col.clampToArena(enemy);
+          if (!this.timedOut) {
+            enemy.update(dt);
+            col.clampToArena(enemy);
+          }
         }
       }
 
@@ -512,32 +585,48 @@
       col.resolveEnemySeparation(this.enemies);
 
       // 5. Resolve player-vs-enemy contact, anti-overlap separation & damage
-      col.resolvePlayerEnemyCollisions(player, this.enemies, (enemy, knockDir) => {
-        if (player.takeDamage(enemy.contactDamage, knockDir)) {
-          this.popups.push({
-            x: player.x,
-            y: player.y - player.halfHeight - 16,
-            vy: -52,
-            life: 0.75,
-            maxLife: 0.75,
-            label: `-${enemy.contactDamage}`,
-            color: "#ef4444",
-            scale: 1.15,
-          });
-          if (typeof onCombatEvent === "function") {
-            onCombatEvent({ playerDamaged: true });
+      if (!this.timedOut) {
+        col.resolvePlayerEnemyCollisions(player, this.enemies, (enemy, knockDir) => {
+          if (player.takeDamage(enemy.contactDamage, knockDir)) {
+            this.popups.push({
+              x: player.x,
+              y: player.y - player.halfHeight - 16,
+              vy: -52,
+              life: 0.75,
+              maxLife: 0.75,
+              label: `-${enemy.contactDamage}`,
+              color: "#ef4444",
+              scale: 1.15,
+            });
+            if (typeof onCombatEvent === "function") {
+              onCombatEvent({ playerDamaged: true });
+            }
           }
-        }
-      });
+        });
+      }
 
-      if (aliveCount === 0) {
+      // 6. Challenge countdown & level-clear progression
+      if (aliveCount > 0 && player && player.alive && !this.timedOut) {
+        this.challengeTimeLeft = Math.max(0, this.challengeTimeLeft - dt);
+        if (this.challengeTimeLeft <= 0) {
+          this.timedOut = true;
+        }
+      } else if (aliveCount === 0 && player && player.alive && !this.timedOut) {
+        if (!this.waveCleared) {
+          this.waveCleared = true;
+          const timeBonus = Math.ceil(this.challengeTimeLeft) * ch.timeBonusPerSecond + ch.levelClearBonus;
+          this.addScore(timeBonus);
+          this.levelBannerText = `CHALLENGE ${this.wave} CLEAR! +${timeBonus} PTS`;
+          this.levelBannerTimer = 1.8;
+        }
+
         this.respawnTimer += dt;
         if (this.respawnTimer >= 1.2) {
           this.respawnTimer = 0;
+          this.waveCleared = false;
           this.wave += 1;
-          if (player && player.alive) {
-            player.heal(ElementSwitch.CONFIG.combat.waveClearHeal);
-          }
+          this.challengeTimeLeft = this.getChallengeDuration(this.wave);
+          player.heal(ElementSwitch.CONFIG.combat.waveClearHeal);
           this.spawnWave();
         }
       }

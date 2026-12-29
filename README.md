@@ -51,6 +51,11 @@ An HTML5 Canvas elemental action/switching game built phase by phase.
 - Enforced strict arena wall, ceiling, floor, and solid platform boundary collisions for players, enemies, and projectiles.
 - Guarded against incorrect attacks (dead-state locks, attack-overlap locks, backward melee hit prevention, and duplicate/post-impact projectile hits) in [js/player.js](js/player.js) and [js/collision.js](js/collision.js).
 
+## Phase 10: HUD, Score & Challenge Timer
+- Added scoring (`+25` weakness bonus hits, `+100` enemy defeat, `+150` challenge clear + time bonus) and persistent Best Score (`localStorage`) in [js/enemy.js](js/enemy.js).
+- Added Challenge Level countdown timers (starting at `45s`, scaling down on higher levels) with level-clear celebration banners and `TIME'S UP!` timeout handling.
+- Expanded the In-Canvas HUD ([js/renderer.js](js/renderer.js)) and HTML Top Bar ([index.html](index.html), [js/main.js](js/main.js)) to display **Player Health**, **Enemy Health Roster**, **Selected Element**, **Score**, **Defeated Enemies**, and the **Challenge Countdown Timer**.
+
 ## Project Structure
 ```text
 ElementSwitch/

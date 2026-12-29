@@ -282,13 +282,121 @@
       ctx.fillStyle = specReady ? elem.color : "#94a3b8";
       ctx.fillRect(cdBarX, barY + 7, cdBarW * specFill, 8);
 
-      // Top-right Wave, Realm, Resolution & FPS readout
-      ctx.fillStyle = "rgba(186, 198, 214, 0.88)";
-      ctx.font = "12px ui-monospace, Consolas, monospace";
-      const waveText = enemyManager ? `Wave ${enemyManager.wave} • KO ${enemyManager.defeatedCount} | ` : "";
-      const info = `${waveText}${realm.name} | FPS: ${fps}`;
-      const textWidth = ctx.measureText(info).width;
-      ctx.fillText(info, cfg.canvasWidth - textWidth - 18, 28);
+      // Top-Center Challenge Level & Countdown Timer Badge
+      if (enemyManager) {
+        const secs = Math.ceil(enemyManager.challengeTimeLeft);
+        const mins = Math.floor(secs / 60);
+        const rem = String(secs % 60).padStart(2, "0");
+        const timeStr = `${mins}:${rem}`;
+        const urgent = secs <= 10;
+        const warn = secs <= 15 && !urgent;
+        const timerColor = urgent ? "#ef4444" : warn ? "#f59e0b" : "#38bdf8";
+
+        const tcW = 152;
+        const tcH = 48;
+        const tcX = (cfg.canvasWidth - tcW) / 2;
+        const tcY = 14;
+
+        ctx.fillStyle = "rgba(8, 12, 24, 0.82)";
+        ctx.strokeStyle = timerColor;
+        ctx.lineWidth = urgent ? 2 : 1.5;
+        ctx.beginPath();
+        ctx.roundRect(tcX, tcY, tcW, tcH, 10);
+        ctx.fill();
+        ctx.stroke();
+
+        ctx.textAlign = "center";
+        ctx.fillStyle = "#94a3b8";
+        ctx.font = "700 10px 'Segoe UI', system-ui, sans-serif";
+        ctx.fillText(`CHALLENGE LVL ${enemyManager.wave}`, cfg.canvasWidth / 2, tcY + 16);
+
+        ctx.fillStyle = urgent ? "#fca5a5" : "#f8fafc";
+        ctx.font = "800 20px ui-monospace, Consolas, monospace";
+        ctx.fillText(timeStr, cfg.canvasWidth / 2, tcY + 40);
+        ctx.textAlign = "left";
+
+        // Top-Right Score, Defeated Enemies & Enemy Health Roster Panel
+        const rpW = 216;
+        const rpH = 92;
+        const rpX = cfg.canvasWidth - rpW - 16;
+        const rpY = 14;
+
+        ctx.fillStyle = "rgba(8, 12, 24, 0.82)";
+        ctx.strokeStyle = "rgba(148, 163, 184, 0.28)";
+        ctx.lineWidth = 1.4;
+        ctx.beginPath();
+        ctx.roundRect(rpX, rpY, rpW, rpH, 10);
+        ctx.fill();
+        ctx.stroke();
+
+        ctx.fillStyle = "#f8fafc";
+        ctx.font = "800 13px ui-monospace, Consolas, monospace";
+        ctx.fillText(`SCORE ${enemyManager.score}`, rpX + 12, rpY + 21);
+
+        ctx.fillStyle = "#facc15";
+        ctx.font = "700 10.5px ui-monospace, Consolas, monospace";
+        ctx.textAlign = "right";
+        ctx.fillText(`BEST ${enemyManager.bestScore}`, rpX + rpW - 12, rpY + 21);
+        ctx.textAlign = "left";
+
+        ctx.fillStyle = "#cbd5e1";
+        ctx.font = "600 11px 'Segoe UI', system-ui, sans-serif";
+        ctx.fillText(`Defeated: ${enemyManager.defeatedCount}`, rpX + 12, rpY + 38);
+
+        ctx.fillStyle = "#94a3b8";
+        ctx.font = "10.5px ui-monospace, Consolas, monospace";
+        ctx.textAlign = "right";
+        ctx.fillText(`${realm.name.split(" ")[0]} • ${fps} FPS`, rpX + rpW - 12, rpY + 38);
+        ctx.textAlign = "left";
+
+        // Mini Enemy Health Roster inside the Score/HUD Panel
+        let rowY = rpY + 46;
+        for (const en of enemyManager.enemies) {
+          const icon = this.assets.getImage(en.elementId);
+          ctx.globalAlpha = en.alive ? 1 : 0.35;
+          if (icon) {
+            ctx.drawImage(icon, rpX + 12, rowY, 12, 12);
+          }
+          ctx.fillStyle = en.alive ? "#e2e8f0" : "#64748b";
+          ctx.font = "600 9.5px 'Segoe UI', system-ui, sans-serif";
+          ctx.fillText(en.name.split(" ")[0], rpX + 28, rowY + 9.5);
+
+          const eBarX = rpX + 80;
+          const eBarW = 88;
+          const eBarH = 7;
+          ctx.fillStyle = "rgba(255, 255, 255, 0.1)";
+          ctx.fillRect(eBarX, rowY + 3, eBarW, eBarH);
+
+          if (en.alive) {
+            const ratio = Math.max(0, en.hp / en.maxHp);
+            ctx.fillStyle = en.def.color;
+            ctx.fillRect(eBarX, rowY + 3, eBarW * ratio, eBarH);
+          }
+
+          ctx.fillStyle = en.alive ? "#cbd5e1" : "#64748b";
+          ctx.font = "600 9.5px ui-monospace, Consolas, monospace";
+          ctx.textAlign = "right";
+          ctx.fillText(en.alive ? `${en.hp}` : "KO", rpX + rpW - 12, rowY + 9.5);
+          ctx.textAlign = "left";
+          ctx.globalAlpha = 1;
+
+          rowY += 14;
+        }
+
+        // Challenge Level Clear Celebration Banner
+        if (enemyManager.levelBannerTimer > 0 && enemyManager.levelBannerText) {
+          const bAlpha = Math.min(1, enemyManager.levelBannerTimer * 1.6);
+          ctx.save();
+          ctx.globalAlpha = bAlpha;
+          ctx.textAlign = "center";
+          ctx.fillStyle = "#fde047";
+          ctx.shadowColor = "rgba(0, 0, 0, 0.9)";
+          ctx.shadowBlur = 10;
+          ctx.font = "800 24px 'Segoe UI', system-ui, sans-serif";
+          ctx.fillText(enemyManager.levelBannerText, cfg.canvasWidth / 2, 118);
+          ctx.restore();
+        }
+      }
 
       // Red damage screen-edge flash when player takes a hit
       if (player.damageFlash > 0) {
@@ -306,26 +414,34 @@
         ctx.fillRect(0, 0, cfg.canvasWidth, cfg.canvasHeight);
       }
 
-      // Game Over overlay if player HP reaches 0
-      if (!player.alive) {
-        ctx.fillStyle = "rgba(6, 9, 18, 0.72)";
+      // Game Over / Challenge Timeout overlay
+      const isEnded = !player.alive || (enemyManager && enemyManager.timedOut);
+      if (isEnded) {
+        const timedOut = enemyManager && enemyManager.timedOut && player.alive;
+        ctx.fillStyle = "rgba(6, 9, 18, 0.76)";
         ctx.fillRect(0, 0, cfg.canvasWidth, cfg.canvasHeight);
 
         ctx.textAlign = "center";
-        ctx.fillStyle = "#ef4444";
+        ctx.fillStyle = timedOut ? "#f59e0b" : "#ef4444";
         ctx.font = "800 42px 'Segoe UI', system-ui, sans-serif";
-        ctx.fillText("DEFEATED", cfg.canvasWidth / 2, cfg.canvasHeight / 2 - 22);
+        ctx.fillText(timedOut ? "TIME'S UP!" : "DEFEATED", cfg.canvasWidth / 2, cfg.canvasHeight / 2 - 34);
 
-        ctx.fillStyle = "#e2e8f0";
-        ctx.font = "600 16px 'Segoe UI', system-ui, sans-serif";
+        ctx.fillStyle = "#f8fafc";
+        ctx.font = "700 20px ui-monospace, Consolas, monospace";
+        const scoreVal = enemyManager ? enemyManager.score : 0;
+        const bestVal = enemyManager ? enemyManager.bestScore : 0;
+        ctx.fillText(`FINAL SCORE: ${scoreVal}  (BEST: ${bestVal})`, cfg.canvasWidth / 2, cfg.canvasHeight / 2 + 4);
+
+        ctx.fillStyle = "#cbd5e1";
+        ctx.font = "600 15px 'Segoe UI', system-ui, sans-serif";
         const stats = enemyManager
-          ? `Reached Wave ${enemyManager.wave}  •  Enemies Defeated: ${enemyManager.defeatedCount}`
+          ? `Challenge Level ${enemyManager.wave}  •  Enemies Defeated: ${enemyManager.defeatedCount}`
           : "Battle Ended";
-        ctx.fillText(stats, cfg.canvasWidth / 2, cfg.canvasHeight / 2 + 12);
+        ctx.fillText(stats, cfg.canvasWidth / 2, cfg.canvasHeight / 2 + 32);
 
         ctx.fillStyle = "#94a3b8";
         ctx.font = "600 14px ui-monospace, Consolas, monospace";
-        ctx.fillText("Press ENTER, SPACE, or Click to Restart", cfg.canvasWidth / 2, cfg.canvasHeight / 2 + 46);
+        ctx.fillText("Press ENTER, SPACE, or Click to Restart", cfg.canvasWidth / 2, cfg.canvasHeight / 2 + 64);
         ctx.textAlign = "left";
       }
 
