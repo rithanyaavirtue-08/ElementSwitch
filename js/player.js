@@ -528,18 +528,55 @@
       ctx.strokeStyle = elem.color;
       ctx.shadowColor = elem.color;
       ctx.shadowBlur = 18;
-      ctx.globalAlpha = Math.max(0, alpha * 0.9);
-      ctx.lineWidth = 6;
-      ctx.lineCap = "round";
-      ctx.beginPath();
-      ctx.arc(0, 0, 34, -0.95, 0.95);
-      ctx.stroke();
+      ctx.globalAlpha = Math.max(0, alpha * 0.92);
 
-      ctx.strokeStyle = "#ffffff";
-      ctx.lineWidth = 2;
-      ctx.beginPath();
-      ctx.arc(2, 0, 32, -0.75, 0.75);
-      ctx.stroke();
+      if (elem.id === "lightning") {
+        // Jagged electric arc slash
+        ctx.lineWidth = 4;
+        ctx.lineJoin = "round";
+        ctx.beginPath();
+        ctx.moveTo(8, -32);
+        ctx.lineTo(28, -16);
+        ctx.lineTo(20, -2);
+        ctx.lineTo(38, 12);
+        ctx.lineTo(14, 32);
+        ctx.stroke();
+      } else if (elem.id === "ice") {
+        // Crystalline frost crescent + shards
+        ctx.lineWidth = 5;
+        ctx.lineCap = "round";
+        ctx.beginPath();
+        ctx.arc(0, 0, 34, -0.95, 0.95);
+        ctx.stroke();
+
+        ctx.fillStyle = "#e0f2fe";
+        for (const angle of [-0.6, 0, 0.6]) {
+          ctx.save();
+          ctx.rotate(angle);
+          ctx.beginPath();
+          ctx.moveTo(30, 0);
+          ctx.lineTo(44, -4);
+          ctx.lineTo(48, 0);
+          ctx.lineTo(44, 4);
+          ctx.closePath();
+          ctx.fill();
+          ctx.restore();
+        }
+      } else {
+        // Fire crescent blaze
+        ctx.lineWidth = 6;
+        ctx.lineCap = "round";
+        ctx.beginPath();
+        ctx.arc(0, 0, 34, -0.95, 0.95);
+        ctx.stroke();
+
+        ctx.strokeStyle = "#fff59d";
+        ctx.lineWidth = 2.2;
+        ctx.beginPath();
+        ctx.arc(2, 0, 32, -0.75, 0.75);
+        ctx.stroke();
+      }
+
       ctx.restore();
     }
   }

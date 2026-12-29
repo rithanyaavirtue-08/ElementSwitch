@@ -102,9 +102,13 @@
     }
 
     _update(dt) {
-      const digitKeys = ["Digit1", "Digit2", "Digit3", "Digit4"];
-      digitKeys.forEach((code, idx) => {
-        if (this.input.wasAnyJustPressed([code])) {
+      const elementBindings = [
+        ["Digit1", "Numpad1"],
+        ["Digit2", "Numpad2"],
+        ["Digit3", "Numpad3"],
+      ];
+      elementBindings.forEach((codes, idx) => {
+        if (this.input.wasAnyJustPressed(codes)) {
           this.switchElement(idx);
         }
       });

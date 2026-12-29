@@ -89,7 +89,7 @@
     document.documentElement.style.setProperty("--accent-color", elem.color);
     const hudName = document.getElementById("hudElementName");
     const hudIcon = document.getElementById("hudElementIcon");
-    if (hudName) hudName.textContent = elem.name;
+    if (hudName) hudName.textContent = `[${elem.key}] ${elem.name}`;
     if (hudIcon) {
       hudIcon.src = elem.iconPath;
       hudIcon.alt = elem.name;

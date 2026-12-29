@@ -118,22 +118,82 @@
       environment.renderArena(ctx, { player, elapsedTime });
       player.render(ctx, this.assets, environment.platforms);
       environment.renderForegroundEffects(ctx, { elapsedTime });
-      this._renderOverlay(ctx, cfg, elem, environment.currentRealm, player.state, fps);
+      this._renderOverlay(ctx, cfg, player, environment.currentRealm, fps);
 
       ctx.restore();
     }
 
-    _renderOverlay(ctx, cfg, elem, realm, playerState, fps) {
-      ctx.save();
-      ctx.fillStyle = "rgba(241, 245, 249, 0.9)";
-      ctx.font = "600 14px 'Segoe UI', system-ui, sans-serif";
-      ctx.fillText(`Element: ${elem.name}  •  ${playerState.toUpperCase()}  •  ${realm.name}`, 20, 28);
+    _renderOverlay(ctx, cfg, player, realm, fps) {
+      const elem = player.currentElement;
+      const elements = cfg.elements;
 
-      ctx.fillStyle = "rgba(186, 198, 214, 0.85)";
+      ctx.save();
+
+      // In-canvas Selected Element HUD Card (top-left)
+      const cardX = 16;
+      const cardY = 14;
+      const cardW = 248;
+      const cardH = 56;
+      ctx.fillStyle = "rgba(8, 12, 24, 0.78)";
+      ctx.strokeStyle = elem.color;
+      ctx.lineWidth = 1.8;
+      ctx.shadowColor = elem.color;
+      ctx.shadowBlur = 12;
+      ctx.beginPath();
+      ctx.roundRect(cardX, cardY, cardW, cardH, 10);
+      ctx.fill();
+      ctx.stroke();
+      ctx.shadowBlur = 0;
+
+      const activeIcon = this.assets.getImage(elem.id);
+      if (activeIcon) {
+        ctx.drawImage(activeIcon, cardX + 10, cardY + 10, 36, 36);
+      }
+
+      ctx.fillStyle = "#f8fafc";
+      ctx.font = "700 15px 'Segoe UI', system-ui, sans-serif";
+      ctx.fillText(`[${elem.key}] ${elem.name.toUpperCase()}`, cardX + 56, cardY + 25);
+
+      ctx.fillStyle = elem.color;
+      ctx.font = "600 11.5px 'Segoe UI', system-ui, sans-serif";
+      ctx.fillText(`${elem.attackLabel}  •  ${player.state.toUpperCase()}`, cardX + 56, cardY + 43);
+
+      // Compact 1-2-3 element slot indicators next to the HUD card
+      let slotX = cardX + cardW + 10;
+      const slotW = 46;
+      const slotH = 56;
+      elements.forEach((item, idx) => {
+        const isActive = idx === player.elementIndex;
+        ctx.fillStyle = isActive ? "rgba(15, 23, 42, 0.9)" : "rgba(8, 12, 24, 0.62)";
+        ctx.strokeStyle = isActive ? item.color : "rgba(148, 163, 184, 0.25)";
+        ctx.lineWidth = isActive ? 2 : 1;
+        ctx.beginPath();
+        ctx.roundRect(slotX, cardY, slotW, slotH, 8);
+        ctx.fill();
+        ctx.stroke();
+
+        const icon = this.assets.getImage(item.id);
+        if (icon) {
+          ctx.globalAlpha = isActive ? 1 : 0.55;
+          ctx.drawImage(icon, slotX + 11, cardY + 7, 24, 24);
+          ctx.globalAlpha = 1;
+        }
+
+        ctx.fillStyle = isActive ? "#f8fafc" : "#94a3b8";
+        ctx.font = "700 10.5px ui-monospace, Consolas, monospace";
+        ctx.textAlign = "center";
+        ctx.fillText(`[${item.key}]`, slotX + slotW / 2, cardY + 47);
+        ctx.textAlign = "left";
+
+        slotX += slotW + 6;
+      });
+
+      // Top-right Realm, Resolution & FPS readout
+      ctx.fillStyle = "rgba(186, 198, 214, 0.88)";
       ctx.font = "12px ui-monospace, Consolas, monospace";
-      const info = `${this.metrics.displayWidth}×${this.metrics.displayHeight} | FPS: ${fps}`;
+      const info = `${realm.name} | ${this.metrics.displayWidth}×${this.metrics.displayHeight} | FPS: ${fps}`;
       const textWidth = ctx.measureText(info).width;
-      ctx.fillText(info, cfg.canvasWidth - textWidth - 20, 28);
+      ctx.fillText(info, cfg.canvasWidth - textWidth - 18, 28);
       ctx.restore();
     }
 
