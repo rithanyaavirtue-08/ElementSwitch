@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
-  <title>ElementSwitch — Phase 11</title>
+  <title>ElementSwitch — Phase 12</title>
   <link rel="stylesheet" href="css/style.css" />
   <script defer src="js/config.js"></script>
   <script defer src="js/assets.js"></script>
@@ -21,7 +21,7 @@
   <div class="app-shell" id="appShell">
     <header class="top-bar">
       <div class="brand">
-        <span class="brand-badge">PHASE 11</span>
+        <span class="brand-badge">PHASE 12</span>
         <h1>ElementSwitch</h1>
       </div>
 
@@ -30,6 +30,15 @@
         <span class="hud-stat-pill" id="hudScoreStat">Score 0</span>
         <span class="hud-stat-pill" id="hudDefeatedStat">KO 0</span>
         <span class="hud-stat-pill" id="hudTimerStat">Lvl 1 • 1:30</span>
+        <button
+          type="button"
+          class="realm-btn level-unlock-btn"
+          id="level2NavBtn"
+          disabled
+          title="Complete Level 1 to unlock Level 2"
+        >
+          🔒 Lvl 2
+        </button>
         <button
           type="button"
           class="realm-btn"
@@ -63,6 +72,33 @@
         <div class="loading-overlay" id="loadingOverlay">
           <div class="spinner" aria-hidden="true"></div>
           <p>Loading Fantasy Battle Arena...</p>
+        </div>
+        <div class="victory-overlay hidden" id="victoryOverlay" role="dialog" aria-modal="true" aria-labelledby="victoryTitle">
+          <div class="victory-card">
+            <span class="unlock-badge">🔓 LEVEL 2 UNLOCKED!</span>
+            <h2 id="victoryTitle">LEVEL 1 VICTORY!</h2>
+            <p class="victory-subtitle">Elemental Training Complete</p>
+
+            <div class="victory-stats">
+              <div class="victory-stat">
+                <span class="stat-label">Final Score</span>
+                <strong class="stat-value" id="victoryScore">0</strong>
+              </div>
+              <div class="victory-stat">
+                <span class="stat-label">Defeated Enemies</span>
+                <strong class="stat-value" id="victoryDefeated">0</strong>
+              </div>
+              <div class="victory-stat">
+                <span class="stat-label">Best Score</span>
+                <strong class="stat-value" id="victoryBestScore">0</strong>
+              </div>
+            </div>
+
+            <div class="victory-actions">
+              <button type="button" class="victory-btn secondary" id="replayBtn">↻ Replay Level 1</button>
+              <button type="button" class="victory-btn primary" id="nextLevelBtn">▶ Next Level (Lvl 2)</button>
+            </div>
+          </div>
         </div>
       </div>
 

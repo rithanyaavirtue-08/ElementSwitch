@@ -389,6 +389,7 @@
   }
 
   const BEST_SCORE_KEY = "elementswitch_best_score";
+  const LEVEL2_UNLOCK_KEY = "elementswitch_level2_unlocked";
 
   /** Manages wave spawning, challenge countdowns, scoring, combat hits, and defeat bursts. */
   class EnemyManager {
@@ -402,8 +403,10 @@
       this.defeatedCount = 0;
       this.score = 0;
       this.bestScore = this._loadBestScore();
+      this.level2Unlocked = this._loadLevel2Unlocked();
       this.respawnTimer = 0;
       this.waveCleared = false;
+      this.level1Victory = false;
       this.timedOut = false;
       this.challengeTimeLeft = this.getChallengeDuration(1);
       this.levelBannerText = "";
@@ -451,6 +454,22 @@
     _saveBestScore() {
       try {
         window.localStorage.setItem(BEST_SCORE_KEY, String(this.bestScore));
+      } catch (_) {
+        // Ignore storage restrictions
+      }
+    }
+
+    _loadLevel2Unlocked() {
+      try {
+        return window.localStorage.getItem(LEVEL2_UNLOCK_KEY) === "1";
+      } catch (_) {
+        return false;
+      }
+    }
+
+    _saveLevel2Unlocked() {
+      try {
+        window.localStorage.setItem(LEVEL2_UNLOCK_KEY, "1");
       } catch (_) {
         // Ignore storage restrictions
       }
@@ -546,16 +565,26 @@
 
     /** Reset challenge wave, timer, and score for a fresh run. */
     reset() {
-      this.wave = 1;
-      this.defeatedCount = 0;
-      this.score = 0;
+      this.startLevel(1, false);
+    }
+
+    /** Start a specific level, optionally preserving current score/KO tally. */
+    startLevel(levelNumber, preserveScore = false) {
+      this.wave = levelNumber;
+      if (!preserveScore) {
+        this.defeatedCount = 0;
+        this.score = 0;
+      }
       this.respawnTimer = 0;
       this.waveCleared = false;
+      this.level1Victory = false;
       this.timedOut = false;
-      this.challengeTimeLeft = this.getChallengeDuration(1);
+      this.challengeTimeLeft = this.getChallengeDuration(levelNumber);
       this.levelBannerText = "";
       this.levelBannerTimer = 0;
-      this.usedElements = new Set(["fire"]);
+      if (levelNumber === 1) {
+        this.usedElements = new Set(["fire"]);
+      }
       this.popups = [];
       this.particles = [];
       this.spawnWave();
@@ -644,7 +673,7 @@
       }
 
       // 6. Challenge countdown & level-clear progression
-      if (aliveCount > 0 && player && player.alive && !this.timedOut) {
+      if (aliveCount > 0 && player && player.alive && !this.timedOut && !this.level1Victory) {
         this.challengeTimeLeft = Math.max(0, this.challengeTimeLeft - dt);
         if (this.challengeTimeLeft <= 0) {
           this.timedOut = true;
@@ -654,20 +683,27 @@
           this.waveCleared = true;
           const timeBonus = Math.ceil(this.challengeTimeLeft) * ch.timeBonusPerSecond + ch.levelClearBonus;
           this.addScore(timeBonus);
-          this.levelBannerText = this.isTrainingLevel
-            ? `TRAINING COMPLETE! +${timeBonus} PTS`
-            : `CHALLENGE ${this.wave} CLEAR! +${timeBonus} PTS`;
-          this.levelBannerTimer = 1.8;
+
+          if (this.isTrainingLevel) {
+            this.level1Victory = true;
+            this.level2Unlocked = true;
+            this._saveLevel2Unlocked();
+          } else {
+            this.levelBannerText = `CHALLENGE ${this.wave} CLEAR! +${timeBonus} PTS`;
+            this.levelBannerTimer = 1.8;
+          }
         }
 
-        this.respawnTimer += dt;
-        if (this.respawnTimer >= 1.2) {
-          this.respawnTimer = 0;
-          this.waveCleared = false;
-          this.wave += 1;
-          this.challengeTimeLeft = this.getChallengeDuration(this.wave);
-          player.heal(ElementSwitch.CONFIG.combat.waveClearHeal);
-          this.spawnWave();
+        if (!this.level1Victory) {
+          this.respawnTimer += dt;
+          if (this.respawnTimer >= 1.2) {
+            this.respawnTimer = 0;
+            this.waveCleared = false;
+            this.wave += 1;
+            this.challengeTimeLeft = this.getChallengeDuration(this.wave);
+            player.heal(ElementSwitch.CONFIG.combat.waveClearHeal);
+            this.spawnWave();
+          }
         }
       }
 

@@ -59,6 +59,11 @@ An HTML5 Canvas elemental action/switching game built phase by phase.
 ## Phase 11: Level 1 — Elemental Training
 - Turned Level 1 into a beginner-friendly **Elemental Training Arena** ([js/enemy.js](js/enemy.js), [js/environment.js](js/environment.js), [js/renderer.js](js/renderer.js)) with a `90s` training timer, floor training beacons (`[1] FIRE`, `[2] ICE`, `[3] VOLT`), slower/gentler basic enemies (`5` contact damage, `50–60 HP`), dynamic guidance prompts, and a 3-element mastery checklist before advancing into Level 2+ Challenge waves.
 
+## Phase 12: Level 1 Progression & Victory Screen
+- Added a **Level 1 Victory & Completion Screen** ([index.html](index.html), [css/style.css](css/style.css), [js/main.js](js/main.js)) displaying **Final Score**, **Defeated Enemies**, and **Best Score** upon completing Level 1.
+- Added persistent **Level 2 Unlock** progression (`localStorage`) with a top-bar `Lvl 2` status button (`🔒 Lvl 2` → `🔓 Play Lvl 2`).
+- Added interactive **Replay Level 1** (`↻ Replay Level 1` / `R`) and **Next Level** (`▶ Next Level (Lvl 2)` / `Enter`) buttons in [js/game.js](js/game.js) and [js/enemy.js](js/enemy.js).
+
 ## Project Structure
 ```text
 ElementSwitch/

@@ -79,11 +79,27 @@
 
     /** Reset player, enemies, and projectiles after defeat or timeout. */
     restart() {
+      this.replayLevel1();
+    }
+
+    /** Replay Level 1 Elemental Training from scratch. */
+    replayLevel1() {
       const cfg = ElementSwitch.CONFIG;
       this.player.reset(cfg.canvasWidth / 2, cfg.floorY - cfg.player.halfHeight);
       this.projectileManager.projectiles = [];
       this.projectileManager.particles = [];
-      this.enemyManager.reset();
+      this.enemyManager.startLevel(1, false);
+      this._notifyHudUpdate();
+    }
+
+    /** Advance into unlocked Level 2 Challenge Arena. */
+    startNextLevel() {
+      if (!this.enemyManager.level2Unlocked) return;
+      const cfg = ElementSwitch.CONFIG;
+      this.player.reset(cfg.canvasWidth / 2, cfg.floorY - cfg.player.halfHeight);
+      this.projectileManager.projectiles = [];
+      this.projectileManager.particles = [];
+      this.enemyManager.startLevel(2, true);
       this._notifyHudUpdate();
     }
 
@@ -93,9 +109,12 @@
           hp: this.player.hp,
           maxHp: this.player.maxHp,
           score: this.enemyManager.score,
+          bestScore: this.enemyManager.bestScore,
           defeated: this.enemyManager.defeatedCount,
           wave: this.enemyManager.wave,
           timeLeft: this.enemyManager.challengeTimeLeft,
+          level1Victory: this.enemyManager.level1Victory,
+          level2Unlocked: this.enemyManager.level2Unlocked,
         });
       }
     }
@@ -137,6 +156,18 @@
     }
 
     _update(dt) {
+      if (this.enemyManager.level1Victory) {
+        if (this.input.wasAnyJustPressed(["Enter", "Space"])) {
+          this.startNextLevel();
+        } else if (this.input.wasAnyJustPressed(["KeyR"])) {
+          this.replayLevel1();
+        }
+        this.renderer.updateEffects(dt);
+        this.input.endFrame();
+        this._notifyHudUpdate();
+        return;
+      }
+
       if (this.isRunEnded()) {
         if (this.input.wasAnyJustPressed(["Enter", "Space"])) {
           this.restart();

@@ -453,7 +453,8 @@
 
       // Game Over / Challenge Timeout overlay
       const isEnded = !player.alive || (enemyManager && enemyManager.timedOut);
-      if (isEnded) {
+      const isVictory = enemyManager && enemyManager.level1Victory;
+      if (isEnded && !isVictory) {
         const timedOut = enemyManager && enemyManager.timedOut && player.alive;
         ctx.fillStyle = "rgba(6, 9, 18, 0.76)";
         ctx.fillRect(0, 0, cfg.canvasWidth, cfg.canvasHeight);

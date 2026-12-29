@@ -109,12 +109,14 @@
     }
   }
 
-  /** Update top-bar score, defeated count, HP, and challenge timer pills. */
+  /** Update top-bar score, defeated count, HP, timer, unlock state, and victory modal. */
   function updateDomStats(stats) {
     const hpEl = document.getElementById("hudHpStat");
     const scoreEl = document.getElementById("hudScoreStat");
     const koEl = document.getElementById("hudDefeatedStat");
     const timerEl = document.getElementById("hudTimerStat");
+    const lvl2Btn = document.getElementById("level2NavBtn");
+    const victoryOverlay = document.getElementById("victoryOverlay");
 
     if (hpEl) hpEl.textContent = `HP ${stats.hp}/${stats.maxHp}`;
     if (scoreEl) scoreEl.textContent = `Score ${stats.score}`;
@@ -124,6 +126,26 @@
       const mins = Math.floor(secs / 60);
       const rem = String(secs % 60).padStart(2, "0");
       timerEl.textContent = `Lvl ${stats.wave} • ${mins}:${rem}`;
+    }
+
+    if (lvl2Btn) {
+      lvl2Btn.disabled = !stats.level2Unlocked;
+      lvl2Btn.textContent = stats.level2Unlocked ? "🔓 Play Lvl 2" : "🔒 Lvl 2";
+      lvl2Btn.title = stats.level2Unlocked
+        ? "Jump to unlocked Level 2 Challenge Arena"
+        : "Complete Level 1 to unlock Level 2";
+    }
+
+    if (victoryOverlay) {
+      victoryOverlay.classList.toggle("hidden", !stats.level1Victory);
+      if (stats.level1Victory) {
+        const vScore = document.getElementById("victoryScore");
+        const vKo = document.getElementById("victoryDefeated");
+        const vBest = document.getElementById("victoryBestScore");
+        if (vScore) vScore.textContent = String(stats.score);
+        if (vKo) vKo.textContent = String(stats.defeated);
+        if (vBest) vBest.textContent = String(stats.bestScore);
+      }
     }
   }
 
@@ -142,6 +164,9 @@
     const touchContainer = document.getElementById("touchControls");
     const fullscreenBtn = document.getElementById("fullscreenBtn");
     const realmBtn = document.getElementById("realmBtn");
+    const replayBtn = document.getElementById("replayBtn");
+    const nextLevelBtn = document.getElementById("nextLevelBtn");
+    const level2NavBtn = document.getElementById("level2NavBtn");
 
     const assets = new ElementSwitch.AssetLoader();
     await assets.loadAll();
@@ -173,6 +198,15 @@
     });
     if (realmBtn) {
       realmBtn.addEventListener("click", () => game.cycleRealm());
+    }
+    if (replayBtn) {
+      replayBtn.addEventListener("click", () => game.replayLevel1());
+    }
+    if (nextLevelBtn) {
+      nextLevelBtn.addEventListener("click", () => game.startNextLevel());
+    }
+    if (level2NavBtn) {
+      level2NavBtn.addEventListener("click", () => game.startNextLevel());
     }
 
     if (loadingOverlay) {
