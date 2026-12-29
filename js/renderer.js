@@ -91,7 +91,7 @@
     renderFrame(state) {
       const ctx = this.ctx;
       const cfg = ElementSwitch.CONFIG;
-      const { player, environment, elapsedTime, fps } = state;
+      const { player, environment, enemyManager, elapsedTime, fps } = state;
       const elem = player.currentElement;
 
       // Clear physical backing buffer (covers any letterbox margin)
@@ -116,14 +116,17 @@
 
       environment.renderBackground(ctx, { player, elapsedTime });
       environment.renderArena(ctx, { player, elapsedTime });
+      if (enemyManager) {
+        enemyManager.render(ctx, this.assets, player.currentElement.id);
+      }
       player.render(ctx, this.assets, environment.platforms);
       environment.renderForegroundEffects(ctx, { elapsedTime });
-      this._renderOverlay(ctx, cfg, player, environment.currentRealm, fps);
+      this._renderOverlay(ctx, cfg, player, environment.currentRealm, enemyManager, fps);
 
       ctx.restore();
     }
 
-    _renderOverlay(ctx, cfg, player, realm, fps) {
+    _renderOverlay(ctx, cfg, player, realm, enemyManager, fps) {
       const elem = player.currentElement;
       const elements = cfg.elements;
 
@@ -188,10 +191,11 @@
         slotX += slotW + 6;
       });
 
-      // Top-right Realm, Resolution & FPS readout
+      // Top-right Wave, Realm, Resolution & FPS readout
       ctx.fillStyle = "rgba(186, 198, 214, 0.88)";
       ctx.font = "12px ui-monospace, Consolas, monospace";
-      const info = `${realm.name} | ${this.metrics.displayWidth}×${this.metrics.displayHeight} | FPS: ${fps}`;
+      const waveText = enemyManager ? `Wave ${enemyManager.wave} • KO ${enemyManager.defeatedCount} | ` : "";
+      const info = `${waveText}${realm.name} | FPS: ${fps}`;
       const textWidth = ctx.measureText(info).width;
       ctx.fillText(info, cfg.canvasWidth - textWidth - 18, 28);
       ctx.restore();

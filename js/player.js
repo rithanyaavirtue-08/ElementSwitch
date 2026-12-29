@@ -30,6 +30,7 @@
       this.attackTimer = 0;
       this.attackCooldownTimer = 0;
       this.attackDuration = cfg.attackDuration;
+      this.attackId = 0;
 
       this.particles = [];
       this.particleTimer = 0;
@@ -62,6 +63,7 @@
       if (this.attackCooldownTimer > 0 || this.attackTimer > 0) {
         return false;
       }
+      this.attackId += 1;
       this.attackTimer = this.attackDuration;
       this.attackCooldownTimer = ElementSwitch.CONFIG.player.attackCooldown;
       this.state = "attack";
@@ -71,6 +73,24 @@
       const tipY = this.y - 4;
       this._spawnSlashParticles(tipX, tipY);
       return true;
+    }
+
+    /** Return active melee elemental slash hitbox during the strike window. */
+    getAttackHitbox() {
+      if (this.attackTimer <= 0) return { active: false };
+      const progress = 1 - this.attackTimer / this.attackDuration;
+      if (progress < 0.2 || progress > 0.78) return { active: false };
+
+      return {
+        active: true,
+        attackId: this.attackId,
+        x: this.x + this.facing * 40,
+        y: this.y - 4,
+        width: 66,
+        height: 58,
+        facing: this.facing,
+        elementId: this.currentElement.id,
+      };
     }
 
     _spawnBurst(count, cx, cy) {

@@ -17,6 +17,7 @@
       this.onRealmChange = callbacks.onRealmChange;
       this.input = new ElementSwitch.InputHandler();
       this.environment = new ElementSwitch.Environment();
+      this.enemyManager = new ElementSwitch.EnemyManager(this.environment.platforms);
       this.renderer = new ElementSwitch.Renderer(canvas, assets, callbacks.onViewportChange);
       this.player = new ElementSwitch.Player(
         ElementSwitch.CONFIG.canvasWidth / 2,
@@ -94,6 +95,7 @@
       this.renderer.renderFrame({
         player: this.player,
         environment: this.environment,
+        enemyManager: this.enemyManager,
         elapsedTime: this.elapsedTime,
         fps: this.fps,
       });
@@ -123,6 +125,7 @@
 
       this.environment.update(dt);
       this.player.update(dt, this.input, this.environment.platforms);
+      this.enemyManager.update(dt, this.player.getAttackHitbox());
       this.input.endFrame();
     }
 

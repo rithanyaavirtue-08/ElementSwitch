@@ -23,6 +23,14 @@ An HTML5 Canvas elemental action/switching game built phase by phase.
 - Wired keys `1`, `2`, and `3` (plus `Numpad1`–`3`, `Space`, `Q`/`E`, and HUD buttons) for instant element switching in [js/game.js](js/game.js).
 - Displayed the selected element and `[1]` `[2]` `[3]` switcher slots in both the in-canvas game HUD ([js/renderer.js](js/renderer.js)) and top/bottom UI bars ([index.html](index.html), [js/main.js](js/main.js)).
 
+## Phase 6: Enemy System
+- Created three distinct elemental enemies in [js/enemy.js](js/enemy.js):
+  - **Ember Brute** (Fire) — Weak to **Ice (`[2]`)**
+  - **Frost Wraith** (Ice) — Weak to **Lightning (`[3]`)**
+  - **Storm Stalker** (Lightning) — Weak to **Fire (`[1]`)**
+- Implemented elemental damage multipliers (`2×` on weakness, `0.5×` on matching resistance, `1×` neutral), floating damage popups, knockback, and wave respawning.
+- Rendered live **HP bars** and **weakness badges** (with matching element icon and hotkey) directly above every enemy, glowing when the player selects the countering element.
+
 ## Project Structure
 ```text
 ElementSwitch/
@@ -34,6 +42,7 @@ ElementSwitch/
 │   ├── assets.js
 │   ├── input.js
 │   ├── environment.js
+│   ├── enemy.js
 │   ├── player.js
 │   ├── renderer.js
 │   ├── game.js
