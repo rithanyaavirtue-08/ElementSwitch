@@ -46,6 +46,11 @@ An HTML5 Canvas elemental action/switching game built phase by phase.
 - Added enemy contact damage alongside the `2×` weakness bonus damage (`WEAK!`) and `0.5×` resistance system in [js/enemy.js](js/enemy.js).
 - Added smooth trailing damage-drain health bars for both the player and all enemies, micro screen-shake, red edge damage vignette, hit-flashes, and floating damage popups in [js/renderer.js](js/renderer.js).
 
+## Phase 9: Collision System
+- Added centralized [js/collision.js](js/collision.js) (`CollisionSystem`) for exact circle-vs-AABB projectile detection, player-vs-enemy contact & separation, and enemy-vs-enemy anti-overlap separation.
+- Enforced strict arena wall, ceiling, floor, and solid platform boundary collisions for players, enemies, and projectiles.
+- Guarded against incorrect attacks (dead-state locks, attack-overlap locks, backward melee hit prevention, and duplicate/post-impact projectile hits) in [js/player.js](js/player.js) and [js/collision.js](js/collision.js).
+
 ## Project Structure
 ```text
 ElementSwitch/
@@ -57,6 +62,7 @@ ElementSwitch/
 │   ├── assets.js
 │   ├── input.js
 │   ├── environment.js
+│   ├── collision.js
 │   ├── projectiles.js
 │   ├── enemy.js
 │   ├── player.js

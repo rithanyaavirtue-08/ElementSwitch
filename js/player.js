@@ -70,9 +70,9 @@
       return true;
     }
 
-    /** Trigger an elemental melee slash attack if off cooldown. */
+    /** Trigger an elemental melee slash attack if alive and off cooldown. */
     triggerAttack() {
-      if (this.attackCooldownTimer > 0 || this.attackTimer > 0) {
+      if (!this.alive || this.attackCooldownTimer > 0 || this.attackTimer > 0) {
         return false;
       }
       this.attackId += 1;
@@ -88,9 +88,9 @@
       return true;
     }
 
-    /** Trigger a ranged elemental projectile shot (Fireball / Frost Lance / Volt Bolt). */
+    /** Trigger a ranged elemental projectile shot if alive and off cooldown. */
     triggerProjectile(projectileManager) {
-      if (!projectileManager || this.projectileCooldownTimer > 0) {
+      if (!this.alive || !projectileManager || this.projectileCooldownTimer > 0 || this.attackTimer > 0) {
         return false;
       }
       this.attackMode = "cast";
@@ -105,9 +105,9 @@
       return true;
     }
 
-    /** Trigger an element-specific heavy/multi-projectile special attack. */
+    /** Trigger an element-specific heavy/multi-projectile special attack if alive and off cooldown. */
     triggerSpecial(projectileManager) {
-      if (!projectileManager || this.specialCooldownTimer > 0) {
+      if (!this.alive || !projectileManager || this.specialCooldownTimer > 0 || this.attackTimer > 0) {
         return false;
       }
       this.attackMode = "special";

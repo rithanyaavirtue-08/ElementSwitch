@@ -17,6 +17,7 @@
       this.onRealmChange = callbacks.onRealmChange;
       this.input = new ElementSwitch.InputHandler();
       this.environment = new ElementSwitch.Environment();
+      this.collision = new ElementSwitch.CollisionSystem();
       this.enemyManager = new ElementSwitch.EnemyManager(this.environment.platforms);
       this.projectileManager = new ElementSwitch.ProjectileManager();
       this.renderer = new ElementSwitch.Renderer(canvas, assets, callbacks.onViewportChange);
@@ -143,6 +144,7 @@
       this.environment.update(dt);
       this.renderer.updateEffects(dt);
       this.player.update(dt, this.input, this.environment.platforms, this.projectileManager);
+      this.collision.clampToArena(this.player);
       this.projectileManager.update(dt);
       this.enemyManager.update(
         dt,
@@ -155,7 +157,8 @@
           } else if (evt.effectiveness === "weak") {
             this.renderer.triggerShake(4.5, 0.14);
           }
-        }
+        },
+        this.collision
       );
       this.input.endFrame();
     }

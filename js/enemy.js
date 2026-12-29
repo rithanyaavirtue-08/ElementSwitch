@@ -480,90 +480,55 @@
       }
     }
 
-    update(dt, attackHitbox, projectileManager = null, player = null, onCombatEvent = null) {
-      // 1. Resolve melee slash hitbox against living enemies
-      if (attackHitbox && attackHitbox.active) {
-        for (const enemy of this.enemies) {
-          if (!enemy.alive || enemy.lastHitAttackId === attackHitbox.attackId) continue;
+    update(dt, attackHitbox, projectileManager = null, player = null, onCombatEvent = null, collision = null) {
+      const col = collision || new ElementSwitch.CollisionSystem();
 
-          const overlapX =
-            Math.abs(enemy.x - attackHitbox.x) <= enemy.halfWidth + attackHitbox.width / 2;
-          const overlapY =
-            Math.abs(enemy.y - attackHitbox.y) <= enemy.halfHeight + attackHitbox.height / 2;
+      // 1. Validate & resolve forward melee slash hits
+      col.resolveMeleeHits(player, attackHitbox, this.enemies, (enemy, dmg, elemId, dir) => {
+        this._applyHit(enemy, dmg, elemId, dir, onCombatEvent);
+      });
 
-          if (overlapX && overlapY) {
-            enemy.lastHitAttackId = attackHitbox.attackId;
-            this._applyHit(enemy, 25, attackHitbox.elementId, attackHitbox.facing, onCombatEvent);
-          }
+      // 2. Resolve Fire, Ice & Lightning projectile hits, platform impacts & arena bounds
+      col.resolveProjectileCollisions(
+        projectileManager,
+        this.enemies,
+        this.platforms,
+        (enemy, dmg, elemId, dir) => {
+          this._applyHit(enemy, dmg, elemId, dir, onCombatEvent);
         }
-      }
+      );
 
-      // 2. Resolve Fire, Ice & Lightning projectile hits against living enemies
-      if (projectileManager) {
-        for (const proj of projectileManager.projectiles) {
-          if (!proj.alive) continue;
-
-          for (const enemy of this.enemies) {
-            if (!enemy.alive || proj.hitEnemyIds.has(enemy.id)) continue;
-
-            const hitX = Math.abs(enemy.x - proj.x) <= enemy.halfWidth + proj.radius;
-            const hitY = Math.abs(enemy.y - proj.y) <= enemy.halfHeight + proj.radius;
-            if (!hitX || !hitY) continue;
-
-            proj.hitEnemyIds.add(enemy.id);
-            this._applyHit(enemy, proj.damage, proj.elementId, proj.facing, onCombatEvent);
-            projectileManager.spawnImpactBurst(proj.x, proj.y, proj.color, 10);
-
-            // Fireball splash damages nearby enemies
-            if (proj.splashRadius > 0) {
-              for (const other of this.enemies) {
-                if (!other.alive || other.id === enemy.id) continue;
-                const dist = Math.hypot(other.x - proj.x, other.y - proj.y);
-                if (dist <= proj.splashRadius + other.halfWidth) {
-                  this._applyHit(other, Math.round(proj.damage * 0.6), proj.elementId, proj.facing, onCombatEvent);
-                }
-              }
-            }
-
-            if (!proj.pierce) {
-              proj.alive = false;
-              break;
-            }
-          }
-        }
-      }
-
+      // 3. Update living enemies & clamp to arena boundaries
       let aliveCount = 0;
       for (const enemy of this.enemies) {
         if (enemy.alive) {
           aliveCount += 1;
           enemy.update(dt);
-
-          // 3. Enemy contact damage against player
-          if (player && player.alive && player.invulnTimer <= 0) {
-            const touchX = Math.abs(player.x - enemy.x) <= player.halfWidth + enemy.halfWidth - 4;
-            const touchY = Math.abs(player.y - enemy.y) <= player.halfHeight + enemy.halfHeight - 6;
-            if (touchX && touchY) {
-              const knockDir = player.x >= enemy.x ? 1 : -1;
-              if (player.takeDamage(enemy.contactDamage, knockDir)) {
-                this.popups.push({
-                  x: player.x,
-                  y: player.y - player.halfHeight - 16,
-                  vy: -52,
-                  life: 0.75,
-                  maxLife: 0.75,
-                  label: `-${enemy.contactDamage}`,
-                  color: "#ef4444",
-                  scale: 1.15,
-                });
-                if (typeof onCombatEvent === "function") {
-                  onCombatEvent({ playerDamaged: true });
-                }
-              }
-            }
-          }
+          col.clampToArena(enemy);
         }
       }
+
+      // 4. Prevent enemies from overlapping one another
+      col.resolveEnemySeparation(this.enemies);
+
+      // 5. Resolve player-vs-enemy contact, anti-overlap separation & damage
+      col.resolvePlayerEnemyCollisions(player, this.enemies, (enemy, knockDir) => {
+        if (player.takeDamage(enemy.contactDamage, knockDir)) {
+          this.popups.push({
+            x: player.x,
+            y: player.y - player.halfHeight - 16,
+            vy: -52,
+            life: 0.75,
+            maxLife: 0.75,
+            label: `-${enemy.contactDamage}`,
+            color: "#ef4444",
+            scale: 1.15,
+          });
+          if (typeof onCombatEvent === "function") {
+            onCombatEvent({ playerDamaged: true });
+          }
+        }
+      });
 
       if (aliveCount === 0) {
         this.respawnTimer += dt;
