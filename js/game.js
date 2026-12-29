@@ -77,30 +77,29 @@
       return !this.player.alive || this.enemyManager.timedOut;
     }
 
-    /** Reset player, enemies, and projectiles after defeat or timeout. */
-    restart() {
-      this.replayLevel1();
-    }
-
-    /** Replay Level 1 Elemental Training from scratch. */
-    replayLevel1() {
+    _beginLevel(levelNumber, preserveScore) {
       const cfg = ElementSwitch.CONFIG;
       this.player.reset(cfg.canvasWidth / 2, cfg.floorY - cfg.player.halfHeight);
       this.projectileManager.projectiles = [];
       this.projectileManager.particles = [];
-      this.enemyManager.startLevel(1, false);
+      this.enemyManager.startLevel(levelNumber, preserveScore);
       this._notifyHudUpdate();
+    }
+
+    /** Retry the current level after defeat or timeout. */
+    restart() {
+      this._beginLevel(this.enemyManager.wave, false);
+    }
+
+    /** Replay Level 1 Elemental Training from scratch. */
+    replayLevel1() {
+      this._beginLevel(1, false);
     }
 
     /** Advance into unlocked Level 2 Challenge Arena. */
     startNextLevel() {
       if (!this.enemyManager.level2Unlocked) return;
-      const cfg = ElementSwitch.CONFIG;
-      this.player.reset(cfg.canvasWidth / 2, cfg.floorY - cfg.player.halfHeight);
-      this.projectileManager.projectiles = [];
-      this.projectileManager.particles = [];
-      this.enemyManager.startLevel(2, true);
-      this._notifyHudUpdate();
+      this._beginLevel(2, true);
     }
 
     _notifyHudUpdate() {
