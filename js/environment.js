@@ -93,6 +93,14 @@
         { x: 748, y: 468 },
       ];
 
+      // Moving blockers active in Level 2+ Element Challenges
+      this.blockers = [
+        { baseX: 326, baseY: 335, x: 326, y: 335, halfWidth: 16, halfHeight: 36, axis: "y", range: 86, speed: 1.85, phase: 0 },
+        { baseX: 634, baseY: 335, x: 634, y: 335, halfWidth: 16, halfHeight: 36, axis: "y", range: 86, speed: 1.85, phase: Math.PI },
+        { baseX: 480, baseY: 178, x: 480, y: 178, halfWidth: 28, halfHeight: 14, axis: "x", range: 92, speed: 2.1, phase: 0.7 },
+      ];
+      this._blockerTime = 0;
+
       this.stars = this._createStars(55);
       this.motes = this._createMotes(34);
       this.mistBands = [
@@ -144,9 +152,17 @@
       return motes;
     }
 
-    /** Animate background motes and mist bands. */
-    update(dt) {
+    /** Animate background motes, mist bands, and Level 2+ moving blockers. */
+    update(dt, blockersActive = false) {
       const cfg = ElementSwitch.CONFIG;
+      if (blockersActive) {
+        this._blockerTime += dt;
+        for (const b of this.blockers) {
+          const offset = Math.sin(this._blockerTime * b.speed + b.phase) * b.range;
+          b.x = b.axis === "x" ? b.baseX + offset : b.baseX;
+          b.y = b.axis === "y" ? b.baseY + offset : b.baseY;
+        }
+      }
       for (const m of this.motes) {
         m.y += m.vy * dt;
         m.phase += m.swaySpeed * dt;
@@ -339,6 +355,9 @@
       }
       this._renderFloor(ctx, cfg, realm, elem);
       this._renderPlatforms(ctx, realm, elem);
+      if (!isTraining) {
+        this._renderBlockers(ctx, realm, elem);
+      }
       this._renderRocks(ctx, realm);
       this._renderCrystals(ctx, realm, elem, elapsedTime);
       this._renderBraziers(ctx, realm, elapsedTime);
@@ -531,6 +550,34 @@
         ctx.beginPath();
         ctx.moveTo(plat.x + 4, plat.y + 1);
         ctx.lineTo(plat.x + plat.width - 4, plat.y + 1);
+        ctx.stroke();
+        ctx.restore();
+      }
+    }
+
+    /** Render moving rune monolith blockers during Level 2+ Element Challenges. */
+    _renderBlockers(ctx, realm, elem) {
+      for (const b of this.blockers) {
+        ctx.save();
+        ctx.translate(b.x, b.y);
+
+        ctx.fillStyle = realm.platformBody;
+        ctx.strokeStyle = realm.accentGlow;
+        ctx.shadowColor = realm.accentGlow;
+        ctx.shadowBlur = 10;
+        ctx.lineWidth = 2;
+        ctx.beginPath();
+        ctx.roundRect(-b.halfWidth, -b.halfHeight, b.halfWidth * 2, b.halfHeight * 2, 6);
+        ctx.fill();
+        ctx.stroke();
+
+        // Inner pulsing rune core
+        ctx.shadowBlur = 0;
+        ctx.strokeStyle = elem.color;
+        ctx.globalAlpha = 0.7;
+        ctx.lineWidth = 1.6;
+        ctx.beginPath();
+        ctx.roundRect(-b.halfWidth + 5, -b.halfHeight + 5, b.halfWidth * 2 - 10, b.halfHeight * 2 - 10, 3);
         ctx.stroke();
         ctx.restore();
       }

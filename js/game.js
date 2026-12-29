@@ -197,11 +197,16 @@
         this.cycleRealm();
       }
 
-      this.environment.update(dt);
+      const challengeBlockers = this.enemyManager.isTrainingLevel
+        ? []
+        : this.environment.blockers;
+
+      this.environment.update(dt, !this.enemyManager.isTrainingLevel);
       this.renderer.updateEffects(dt);
       this.player.update(dt, this.input, this.environment.platforms, this.projectileManager);
       this.collision.clampToArena(this.player);
       this.projectileManager.update(dt);
+      this.collision.resolveBlockerCollisions(this.player, this.projectileManager, challengeBlockers);
       this.enemyManager.update(
         dt,
         this.player.getAttackHitbox(),

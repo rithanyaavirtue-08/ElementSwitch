@@ -91,17 +91,30 @@
 
       this.animTime = Math.random() * 6;
       this.hitFlash = 0;
+      this.shieldFlash = 0;
       this.slowTimer = 0;
+      this.requireWeakness = false;
       this.knockbackVx = 0;
       this.lastHitAttackId = -1;
     }
 
     /**
      * Apply elemental damage based on weakness/resistance rules.
-     * Weakness = 2x, Same Element = 0.5x, Neutral = 1x.
+     * In Level 2+ (`requireWeakness`), wrong elements are blocked by the enemy's elemental shield.
      */
     takeDamage(baseDamage, attackerElementId, knockbackDir) {
       if (!this.alive) return null;
+
+      if (this.requireWeakness && attackerElementId !== this.weaknessId) {
+        this.shieldFlash = 1.0;
+        this.knockbackVx = knockbackDir * 55;
+        return {
+          damage: 0,
+          effectiveness: "blocked",
+          defeated: false,
+          requiredElementId: this.weaknessId,
+        };
+      }
 
       const combat = ElementSwitch.CONFIG.combat;
       let multiplier = 1;
@@ -137,6 +150,9 @@
 
       if (this.hitFlash > 0) {
         this.hitFlash = Math.max(0, this.hitFlash - dt * 5);
+      }
+      if (this.shieldFlash > 0) {
+        this.shieldFlash = Math.max(0, this.shieldFlash - dt * 4);
       }
       if (this.slowTimer > 0) {
         this.slowTimer = Math.max(0, this.slowTimer - dt);
@@ -201,6 +217,21 @@
         ctx.fill();
       }
       ctx.restore();
+
+      // Elemental Barrier Ring in Level 2+ when player has not switched to the weakness element
+      if (this.requireWeakness && activePlayerElementId !== this.weaknessId) {
+        const weakElem = elementMap.get(this.weaknessId);
+        const shieldColor = weakElem ? weakElem.color : "#94a3b8";
+        ctx.save();
+        ctx.strokeStyle = shieldColor;
+        ctx.globalAlpha = this.shieldFlash > 0 ? 0.95 : 0.45;
+        ctx.lineWidth = this.shieldFlash > 0 ? 3.2 : 1.8;
+        ctx.setLineDash([6, 4]);
+        ctx.beginPath();
+        ctx.arc(this.x, this.y, Math.max(this.halfWidth, this.halfHeight) + 6, 0, Math.PI * 2);
+        ctx.stroke();
+        ctx.restore();
+      }
 
       // Health & Weakness indicators above enemy
       this._renderIndicators(ctx, assets, activePlayerElementId, elementMap);
@@ -511,14 +542,17 @@
           enemy.displayHp = enemy.maxHp;
           enemy.speed = Math.round(enemy.speed * 0.42);
           enemy.contactDamage = 5;
+          enemy.requireWeakness = false;
         }
       } else {
         const scale = 1 + (this.wave - 2) * 0.14;
+        const speedMult = Math.min(1.85, 1.45 + (this.wave - 2) * 0.12);
         for (const enemy of this.enemies) {
           enemy.maxHp = Math.round(enemy.maxHp * scale);
           enemy.hp = enemy.maxHp;
           enemy.displayHp = enemy.maxHp;
-          enemy.speed = Math.round(enemy.speed * Math.min(1.45, 1 + (this.wave - 2) * 0.06));
+          enemy.speed = Math.round(enemy.speed * speedMult);
+          enemy.requireWeakness = true;
         }
       }
     }
@@ -543,7 +577,11 @@
     _addDamagePopup(enemy, result, attackerColor) {
       let label = `-${result.damage}`;
       let color = "#f8fafc";
-      if (result.effectiveness === "weak") {
+      if (result.effectiveness === "blocked") {
+        const req = this.elementMap.get(result.requiredElementId);
+        label = req ? `USE [${req.key}] ${req.name.toUpperCase()}!` : "SHIELDED!";
+        color = req ? req.color : "#f8fafc";
+      } else if (result.effectiveness === "weak") {
         label = `WEAK! -${result.damage}`;
         color = attackerColor;
       } else if (result.effectiveness === "resist") {
@@ -580,8 +618,10 @@
       this.level1Victory = false;
       this.timedOut = false;
       this.challengeTimeLeft = this.getChallengeDuration(levelNumber);
-      this.levelBannerText = "";
-      this.levelBannerTimer = 0;
+      this.levelBannerText = levelNumber >= 2
+        ? `LEVEL ${levelNumber}: SWITCH TO WEAKNESS TO DEFEAT!`
+        : "";
+      this.levelBannerTimer = levelNumber >= 2 ? 2.4 : 0;
       if (levelNumber === 1) {
         this.usedElements = new Set(["fire"]);
       }

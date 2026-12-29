@@ -64,6 +64,10 @@ An HTML5 Canvas elemental action/switching game built phase by phase.
 - Added persistent **Level 2 Unlock** progression (`localStorage`) with a top-bar `Lvl 2` status button (`🔒 Lvl 2` → `🔓 Play Lvl 2`).
 - Added interactive **Replay Level 1** (`↻ Replay Level 1` / `R`) and **Next Level** (`▶ Next Level (Lvl 2)` / `Enter`) buttons in [js/game.js](js/game.js) and [js/enemy.js](js/enemy.js).
 
+## Phase 13: Level 2 — Element Challenges
+- Upgraded Level 2+ into **Element Challenges** ([js/enemy.js](js/enemy.js), [js/environment.js](js/environment.js), [js/collision.js](js/collision.js)) with faster enemies (`1.45×`–`1.85×` speed), an active `45s` challenge countdown timer, and **3 moving rune monolith blockers** that obstruct movement and intercept projectiles.
+- Enforced **correct element switching** in Level 2+: enemies carry elemental shields that deflect wrong-element attacks (`0` damage + `USE [X] ELEMENT!` prompt), requiring the player to switch to each enemy's weakness (`[1]` / `[2]` / `[3]`) to break shields and defeat them.
+
 ## Project Structure
 ```text
 ElementSwitch/

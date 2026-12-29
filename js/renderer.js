@@ -310,16 +310,31 @@
         ctx.stroke();
 
         ctx.textAlign = "center";
-        ctx.fillStyle = enemyManager.isTrainingLevel ? "#86efac" : "#94a3b8";
+        ctx.fillStyle = enemyManager.isTrainingLevel ? "#86efac" : "#facc15";
         ctx.font = "700 10px 'Segoe UI', system-ui, sans-serif";
         const levelLabel = enemyManager.isTrainingLevel
           ? "LVL 1 • TRAINING"
-          : `CHALLENGE LVL ${enemyManager.wave}`;
+          : `LVL ${enemyManager.wave} • CHALLENGE`;
         ctx.fillText(levelLabel, cfg.canvasWidth / 2, tcY + 16);
 
         ctx.fillStyle = urgent ? "#fca5a5" : "#f8fafc";
         ctx.font = "800 20px ui-monospace, Consolas, monospace";
         ctx.fillText(timeStr, cfg.canvasWidth / 2, tcY + 40);
+
+        // Level 2+ Element Challenge Rule Hint
+        if (!enemyManager.isTrainingLevel && !enemyManager.timedOut && player.alive) {
+          ctx.fillStyle = "rgba(8, 12, 24, 0.72)";
+          ctx.strokeStyle = "rgba(250, 204, 21, 0.32)";
+          ctx.lineWidth = 1;
+          ctx.beginPath();
+          ctx.roundRect(cfg.canvasWidth / 2 - 122, tcY + tcH + 5, 244, 20, 6);
+          ctx.fill();
+          ctx.stroke();
+
+          ctx.fillStyle = "#fde047";
+          ctx.font = "700 9.5px ui-monospace, Consolas, monospace";
+          ctx.fillText("SWITCH TO WEAKNESS TO BREAK SHIELDS", cfg.canvasWidth / 2, tcY + tcH + 18.5);
+        }
 
         // Beginner Training Guide Banner & 3-Element Checklist (Level 1 only)
         if (enemyManager.isTrainingLevel && !enemyManager.timedOut && player.alive) {

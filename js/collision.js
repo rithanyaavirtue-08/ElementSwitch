@@ -157,6 +157,56 @@
     }
 
     /**
+     * Resolve collisions between the player, projectiles, and moving arena blockers.
+     * @param {ElementSwitch.Player} player
+     * @param {ElementSwitch.ProjectileManager} projectileManager
+     * @param {Array<object>} blockers
+     */
+    resolveBlockerCollisions(player, projectileManager, blockers) {
+      if (!blockers || blockers.length === 0) return;
+
+      if (player && player.alive) {
+        for (const b of blockers) {
+          if (!this.boxesOverlap(player, b)) continue;
+
+          const overlapX = player.halfWidth + b.halfWidth - Math.abs(player.x - b.x);
+          const overlapY = player.halfHeight + b.halfHeight - Math.abs(player.y - b.y);
+
+          if (overlapX < overlapY) {
+            const pushDir = player.x < b.x ? -1 : 1;
+            player.x += pushDir * overlapX;
+            if ((pushDir < 0 && player.vx > 0) || (pushDir > 0 && player.vx < 0)) {
+              player.vx = 0;
+            }
+          } else {
+            const pushDir = player.y < b.y ? -1 : 1;
+            player.y += pushDir * overlapY;
+            if (pushDir < 0 && player.vy >= 0) {
+              player.vy = 0;
+              player.grounded = true;
+            } else if (pushDir > 0 && player.vy < 0) {
+              player.vy = 0;
+            }
+          }
+          this.clampToArena(player);
+        }
+      }
+
+      if (projectileManager) {
+        for (const proj of projectileManager.projectiles) {
+          if (!proj.alive) continue;
+          for (const b of blockers) {
+            if (this.circleIntersectsBox(proj.x, proj.y, proj.radius, b)) {
+              projectileManager.spawnImpactBurst(proj.x, proj.y, proj.color, 8);
+              proj.alive = false;
+              break;
+            }
+          }
+        }
+      }
+    }
+
+    /**
      * Detect projectile hits against arena boundaries, solid platforms, and enemies.
      * @param {ElementSwitch.ProjectileManager} projectileManager
      * @param {Array<ElementSwitch.Enemy>} enemies
