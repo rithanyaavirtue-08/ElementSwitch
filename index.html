@@ -1,0 +1,48 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>ElementSwitch — Phase 1</title>
+  <link rel="stylesheet" href="css/style.css" />
+  <script defer src="js/config.js"></script>
+  <script defer src="js/assets.js"></script>
+  <script defer src="js/input.js"></script>
+  <script defer src="js/player.js"></script>
+  <script defer src="js/game.js"></script>
+  <script defer src="js/main.js"></script>
+</head>
+<body>
+  <div class="app-shell">
+    <header class="top-bar">
+      <div class="brand">
+        <span class="brand-badge">PHASE 1</span>
+        <h1>ElementSwitch</h1>
+      </div>
+      <div class="status-pill" id="activeElementBadge" aria-live="polite">
+        <img id="hudElementIcon" src="assets/images/fire.svg" alt="Fire" width="22" height="22" />
+        <span id="hudElementName">Fire</span>
+      </div>
+    </header>
+
+    <main class="stage-wrapper">
+      <div class="canvas-frame">
+        <canvas id="gameCanvas" width="960" height="540" aria-label="ElementSwitch Game Canvas"></canvas>
+        <div class="loading-overlay" id="loadingOverlay">
+          <div class="spinner" aria-hidden="true"></div>
+          <p>Loading Elemental Assets...</p>
+        </div>
+      </div>
+
+      <section class="hud-panel" aria-label="Element Controls">
+        <div class="element-buttons" id="elementButtons"></div>
+        <div class="controls-hint">
+          <span><kbd>A</kbd><kbd>D</kbd> or <kbd>◀</kbd><kbd>▶</kbd> Move</span>
+          <span><kbd>W</kbd> / <kbd>▲</kbd> Jump</span>
+          <span><kbd>1</kbd>–<kbd>4</kbd> or <kbd>Space</kbd> Switch Element</span>
+        </div>
+      </section>
+    </main>
+  </div>
+</body>
+</html>

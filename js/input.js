@@ -1,0 +1,65 @@
+(function (global) {
+  "use strict";
+
+  const ElementSwitch = (global.ElementSwitch = global.ElementSwitch || {});
+
+  /** Tracks active keyboard state and single-frame edge presses. */
+  class InputHandler {
+    constructor() {
+      this.heldKeys = new Set();
+      this.justPressed = new Set();
+
+      this._onKeyDown = this._handleKeyDown.bind(this);
+      this._onKeyUp = this._handleKeyUp.bind(this);
+
+      window.addEventListener("keydown", this._onKeyDown);
+      window.addEventListener("keyup", this._onKeyUp);
+    }
+
+    _handleKeyDown(event) {
+      const code = event.code;
+      if (["Space", "ArrowUp", "ArrowDown", "ArrowLeft", "ArrowRight"].includes(code)) {
+        event.preventDefault();
+      }
+      if (!this.heldKeys.has(code)) {
+        this.justPressed.add(code);
+      }
+      this.heldKeys.add(code);
+    }
+
+    _handleKeyUp(event) {
+      this.heldKeys.delete(event.code);
+    }
+
+    /**
+     * Check whether any of the provided key codes is currently held.
+     * @param {string[]} codes
+     * @returns {boolean}
+     */
+    isAnyHeld(codes) {
+      return codes.some((code) => this.heldKeys.has(code));
+    }
+
+    /**
+     * Check whether any of the provided key codes was pressed this frame.
+     * @param {string[]} codes
+     * @returns {boolean}
+     */
+    wasAnyJustPressed(codes) {
+      return codes.some((code) => this.justPressed.has(code));
+    }
+
+    /** Clear single-frame edge presses at the end of an update tick. */
+    endFrame() {
+      this.justPressed.clear();
+    }
+
+    /** Remove event listeners if the game instance is torn down. */
+    destroy() {
+      window.removeEventListener("keydown", this._onKeyDown);
+      window.removeEventListener("keyup", this._onKeyUp);
+    }
+  }
+
+  ElementSwitch.InputHandler = InputHandler;
+})(window);

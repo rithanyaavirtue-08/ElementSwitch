@@ -1,0 +1,13 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" width="64" height="64">
+  <defs>
+    <linearGradient id="earthGrad" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#a5d6a7"/>
+      <stop offset="50%" stop-color="#43a047"/>
+      <stop offset="100%" stop-color="#1b5e20"/>
+    </linearGradient>
+  </defs>
+  <circle cx="32" cy="32" r="30" fill="#0c2110" stroke="#4caf50" stroke-width="2.5"/>
+  <polygon points="32,13 49,45 15,45" fill="url(#earthGrad)"/>
+  <polygon points="32,13 40,29 29,34 23,45 15,45" fill="#81c784" opacity="0.55"/>
+  <path d="M18 48 L46 48" stroke="#8d6e63" stroke-width="4" stroke-linecap="round"/>
+</svg>
