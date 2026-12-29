@@ -56,6 +56,9 @@ An HTML5 Canvas elemental action/switching game built phase by phase.
 - Added Challenge Level countdown timers (starting at `45s`, scaling down on higher levels) with level-clear celebration banners and `TIME'S UP!` timeout handling.
 - Expanded the In-Canvas HUD ([js/renderer.js](js/renderer.js)) and HTML Top Bar ([index.html](index.html), [js/main.js](js/main.js)) to display **Player Health**, **Enemy Health Roster**, **Selected Element**, **Score**, **Defeated Enemies**, and the **Challenge Countdown Timer**.
 
+## Phase 11: Level 1 — Elemental Training
+- Turned Level 1 into a beginner-friendly **Elemental Training Arena** ([js/enemy.js](js/enemy.js), [js/environment.js](js/environment.js), [js/renderer.js](js/renderer.js)) with a `90s` training timer, floor training beacons (`[1] FIRE`, `[2] ICE`, `[3] VOLT`), slower/gentler basic enemies (`5` contact damage, `50–60 HP`), dynamic guidance prompts, and a 3-element mastery checklist before advancing into Level 2+ Challenge waves.
+
 ## Project Structure
 ```text
 ElementSwitch/

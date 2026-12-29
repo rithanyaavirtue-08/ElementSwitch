@@ -408,8 +408,35 @@
       this.challengeTimeLeft = this.getChallengeDuration(1);
       this.levelBannerText = "";
       this.levelBannerTimer = 0;
+      this.usedElements = new Set(["fire"]);
 
       this.spawnWave();
+    }
+
+    get isTrainingLevel() {
+      return this.wave === 1;
+    }
+
+    /** Record that the player has tried a given element during training. */
+    markElementUsed(elementId) {
+      if (elementId) {
+        this.usedElements.add(elementId);
+      }
+    }
+
+    /** Build a beginner-friendly training guide prompt for Level 1. */
+    getTrainingPrompt(activeElementId) {
+      const nextTarget = this.enemies.find((e) => e.alive);
+      if (!nextTarget) {
+        return "Great job! Advancing to Challenge Level 2...";
+      }
+      const weakElem = this.elementMap.get(nextTarget.weaknessId);
+      if (!weakElem) return "Use [1]-[3] to switch elements and [J]/[K] to attack!";
+
+      if (activeElementId === weakElem.id) {
+        return `${weakElem.name} ready! Hit ${nextTarget.name} with [J] Slash or [K] Shot!`;
+      }
+      return `Press [${weakElem.key}] ${weakElem.name.toUpperCase()} to counter ${nextTarget.name}!`;
     }
 
     _loadBestScore() {
@@ -442,14 +469,14 @@
     /** Compute challenge level countdown duration (seconds). */
     getChallengeDuration(level) {
       const ch = ElementSwitch.CONFIG.challenge;
-      return Math.max(ch.minTimeSeconds, ch.baseTimeSeconds - (level - 1) * ch.timeStepPerLevel);
+      if (level === 1) return ch.trainingDurationSeconds;
+      return Math.max(ch.minTimeSeconds, ch.baseTimeSeconds - (level - 2) * ch.timeStepPerLevel);
     }
 
-    /** Spawn all 3 elemental enemy types scaled to the current challenge level. */
+    /** Spawn all 3 elemental enemy types (beginner training stats in Level 1). */
     spawnWave() {
       const floorY = ElementSwitch.CONFIG.floorY;
       const centerPlat = this.platforms[1] || { x: 382, y: 292, width: 196 };
-      const scale = 1 + (this.wave - 1) * 0.12;
 
       this.enemies = [
         new Enemy("fire", 170, floorY, 45, 360),
@@ -457,12 +484,22 @@
         new Enemy("lightning", 785, floorY, 595, 915),
       ];
 
-      if (this.wave > 1) {
+      if (this.isTrainingLevel) {
+        const trainingHp = { fire: 60, ice: 50, lightning: 50 };
+        for (const enemy of this.enemies) {
+          enemy.maxHp = trainingHp[enemy.typeId] || 50;
+          enemy.hp = enemy.maxHp;
+          enemy.displayHp = enemy.maxHp;
+          enemy.speed = Math.round(enemy.speed * 0.42);
+          enemy.contactDamage = 5;
+        }
+      } else {
+        const scale = 1 + (this.wave - 2) * 0.14;
         for (const enemy of this.enemies) {
           enemy.maxHp = Math.round(enemy.maxHp * scale);
           enemy.hp = enemy.maxHp;
           enemy.displayHp = enemy.maxHp;
-          enemy.speed = Math.round(enemy.speed * Math.min(1.45, 1 + (this.wave - 1) * 0.05));
+          enemy.speed = Math.round(enemy.speed * Math.min(1.45, 1 + (this.wave - 2) * 0.06));
         }
       }
     }
@@ -518,6 +555,7 @@
       this.challengeTimeLeft = this.getChallengeDuration(1);
       this.levelBannerText = "";
       this.levelBannerTimer = 0;
+      this.usedElements = new Set(["fire"]);
       this.popups = [];
       this.particles = [];
       this.spawnWave();
@@ -616,7 +654,9 @@
           this.waveCleared = true;
           const timeBonus = Math.ceil(this.challengeTimeLeft) * ch.timeBonusPerSecond + ch.levelClearBonus;
           this.addScore(timeBonus);
-          this.levelBannerText = `CHALLENGE ${this.wave} CLEAR! +${timeBonus} PTS`;
+          this.levelBannerText = this.isTrainingLevel
+            ? `TRAINING COMPLETE! +${timeBonus} PTS`
+            : `CHALLENGE ${this.wave} CLEAR! +${timeBonus} PTS`;
           this.levelBannerTimer = 1.8;
         }
 

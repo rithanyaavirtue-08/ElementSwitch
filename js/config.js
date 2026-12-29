@@ -30,6 +30,7 @@
       waveClearHeal: 20,
     },
     challenge: {
+      trainingDurationSeconds: 90,
       baseTimeSeconds: 45,
       timeStepPerLevel: 4,
       minTimeSeconds: 25,

@@ -330,15 +330,45 @@
     renderArena(ctx, state) {
       const cfg = ElementSwitch.CONFIG;
       const realm = this.currentRealm;
-      const { player, elapsedTime } = state;
+      const { player, elapsedTime, isTraining } = state;
       const elem = player.currentElement;
 
       this._renderObelisks(ctx, realm, elem, elapsedTime);
+      if (isTraining) {
+        this._renderTrainingBeacons(ctx, cfg, elapsedTime);
+      }
       this._renderFloor(ctx, cfg, realm, elem);
       this._renderPlatforms(ctx, realm, elem);
       this._renderRocks(ctx, realm);
       this._renderCrystals(ctx, realm, elem, elapsedTime);
       this._renderBraziers(ctx, realm, elapsedTime);
+    }
+
+    /** Render subtle elemental training shrines on the floor during Level 1. */
+    _renderTrainingBeacons(ctx, cfg, elapsedTime) {
+      const spots = [
+        { x: 145, color: "#ff6d00", label: "[1] FIRE" },
+        { x: 480, color: "#38bdf8", label: "[2] ICE" },
+        { x: 815, color: "#facc15", label: "[3] VOLT" },
+      ];
+      const pulse = 0.7 + 0.3 * Math.sin(elapsedTime * 2.5);
+
+      for (const s of spots) {
+        ctx.save();
+        const beam = ctx.createLinearGradient(s.x, cfg.floorY - 95, s.x, cfg.floorY);
+        beam.addColorStop(0, "rgba(0, 0, 0, 0)");
+        beam.addColorStop(1, s.color);
+        ctx.globalAlpha = 0.14 * pulse;
+        ctx.fillStyle = beam;
+        ctx.fillRect(s.x - 18, cfg.floorY - 95, 36, 95);
+
+        ctx.globalAlpha = 0.75;
+        ctx.fillStyle = s.color;
+        ctx.font = "700 10px ui-monospace, Consolas, monospace";
+        ctx.textAlign = "center";
+        ctx.fillText(s.label, s.x, cfg.floorY - 12);
+        ctx.restore();
+      }
     }
 
     /**

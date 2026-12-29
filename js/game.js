@@ -53,6 +53,7 @@
      */
     switchElement(index) {
       if (this.player.setElement(index)) {
+        this.enemyManager.markElementUsed(this.player.currentElement.id);
         this._notifyElementChange();
       }
     }

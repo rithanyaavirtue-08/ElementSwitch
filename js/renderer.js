@@ -142,7 +142,11 @@
       }
 
       environment.renderBackground(ctx, { player, elapsedTime });
-      environment.renderArena(ctx, { player, elapsedTime });
+      environment.renderArena(ctx, {
+        player,
+        elapsedTime,
+        isTraining: Boolean(enemyManager && enemyManager.isTrainingLevel),
+      });
       if (enemyManager) {
         enemyManager.render(ctx, this.assets, player.currentElement.id);
       }
@@ -306,13 +310,46 @@
         ctx.stroke();
 
         ctx.textAlign = "center";
-        ctx.fillStyle = "#94a3b8";
+        ctx.fillStyle = enemyManager.isTrainingLevel ? "#86efac" : "#94a3b8";
         ctx.font = "700 10px 'Segoe UI', system-ui, sans-serif";
-        ctx.fillText(`CHALLENGE LVL ${enemyManager.wave}`, cfg.canvasWidth / 2, tcY + 16);
+        const levelLabel = enemyManager.isTrainingLevel
+          ? "LVL 1 • TRAINING"
+          : `CHALLENGE LVL ${enemyManager.wave}`;
+        ctx.fillText(levelLabel, cfg.canvasWidth / 2, tcY + 16);
 
         ctx.fillStyle = urgent ? "#fca5a5" : "#f8fafc";
         ctx.font = "800 20px ui-monospace, Consolas, monospace";
         ctx.fillText(timeStr, cfg.canvasWidth / 2, tcY + 40);
+
+        // Beginner Training Guide Banner & 3-Element Checklist (Level 1 only)
+        if (enemyManager.isTrainingLevel && !enemyManager.timedOut && player.alive) {
+          const tip = enemyManager.getTrainingPrompt(elem.id);
+          const guideW = 304;
+          const guideH = 44;
+          const guideX = (cfg.canvasWidth - guideW) / 2;
+          const guideY = tcY + tcH + 6;
+
+          ctx.fillStyle = "rgba(8, 12, 24, 0.8)";
+          ctx.strokeStyle = "rgba(134, 239, 172, 0.35)";
+          ctx.lineWidth = 1.2;
+          ctx.beginPath();
+          ctx.roundRect(guideX, guideY, guideW, guideH, 8);
+          ctx.fill();
+          ctx.stroke();
+
+          ctx.fillStyle = "#e2e8f0";
+          ctx.font = "600 10.5px 'Segoe UI', system-ui, sans-serif";
+          ctx.fillText(tip, cfg.canvasWidth / 2, guideY + 16);
+
+          let pillX = cfg.canvasWidth / 2 - 102;
+          for (const item of elements) {
+            const done = enemyManager.usedElements.has(item.id);
+            ctx.fillStyle = done ? item.color : "#64748b";
+            ctx.font = "700 10px ui-monospace, Consolas, monospace";
+            ctx.fillText(`${done ? "✓" : "○"} [${item.key}] ${item.name}`, pillX + 34, guideY + 34);
+            pillX += 70;
+          }
+        }
         ctx.textAlign = "left";
 
         // Top-Right Score, Defeated Enemies & Enemy Health Roster Panel
