@@ -17,6 +17,7 @@
       this.onRealmChange = callbacks.onRealmChange;
       this.onHudUpdate = callbacks.onHudUpdate;
       this.input = new ElementSwitch.InputHandler();
+      this.sound = new ElementSwitch.SoundManager();
       this.environment = new ElementSwitch.Environment();
       this.collision = new ElementSwitch.CollisionSystem();
       this.enemyManager = new ElementSwitch.EnemyManager(this.environment.platforms);
@@ -27,6 +28,9 @@
         ElementSwitch.CONFIG.floorY - ElementSwitch.CONFIG.player.halfHeight
       );
 
+      this.inMenu = true;
+      this.hasActiveRun = false;
+      this._playedEndSound = false;
       this.running = false;
       this.lastTime = 0;
       this.elapsedTime = 0;
@@ -44,6 +48,7 @@
       this.renderer.resize();
       this._notifyElementChange();
       this._notifyRealmChange();
+      this._notifyHudUpdate();
       this._rafId = requestAnimationFrame(this._loop);
     }
 
@@ -54,6 +59,7 @@
     switchElement(index) {
       if (this.player.setElement(index)) {
         this.enemyManager.markElementUsed(this.player.currentElement.id);
+        this.sound.playSwitch(index);
         this._notifyElementChange();
       }
     }
@@ -77,8 +83,51 @@
       return !this.player.alive || this.enemyManager.timedOut;
     }
 
+    /** Open the Main Menu overlay (pauses active gameplay). */
+    openMenu() {
+      this.inMenu = true;
+      this.sound.playClick();
+      this._notifyHudUpdate();
+    }
+
+    /** Play from Main Menu (resumes if mid-run, or starts Level 1). */
+    playFromMenu() {
+      this.sound.playClick();
+      if (this.hasActiveRun && !this.isRunEnded() && this.enemyManager.victoryLevel === 0) {
+        this.inMenu = false;
+        this._notifyHudUpdate();
+      } else {
+        this._beginLevel(1, false);
+      }
+    }
+
+    /** Start a specific unlocked level from the Level Select screen. */
+    selectLevel(levelNumber) {
+      if (levelNumber === 2 && !this.enemyManager.level2Unlocked) return false;
+      if (levelNumber === 3 && !this.enemyManager.level3Unlocked) return false;
+      this.sound.playClick();
+      this._beginLevel(levelNumber, false);
+      return true;
+    }
+
+    /** Reset all unlocked levels and best score back to Level 1. */
+    resetAllProgress() {
+      this.sound.playClick();
+      this.hasActiveRun = false;
+      this._playedEndSound = false;
+      this.enemyManager.resetProgress();
+      const cfg = ElementSwitch.CONFIG;
+      this.player.reset(cfg.canvasWidth / 2, cfg.floorY - cfg.player.halfHeight);
+      this.projectileManager.projectiles = [];
+      this.projectileManager.particles = [];
+      this._notifyHudUpdate();
+    }
+
     _beginLevel(levelNumber, preserveScore) {
       const cfg = ElementSwitch.CONFIG;
+      this.inMenu = false;
+      this.hasActiveRun = true;
+      this._playedEndSound = false;
       this.player.reset(cfg.canvasWidth / 2, cfg.floorY - cfg.player.halfHeight);
       this.projectileManager.projectiles = [];
       this.projectileManager.particles = [];
@@ -144,8 +193,12 @@
           victoryLevel: this.enemyManager.victoryLevel,
           isEnded: this.isRunEnded(),
           defeatReason,
+          inMenu: this.inMenu,
+          hasActiveRun: this.hasActiveRun,
           level2Unlocked: this.enemyManager.level2Unlocked,
           level3Unlocked: this.enemyManager.level3Unlocked,
+          soundEnabled: this.sound.enabled,
+          soundVolume: this.sound.volume,
         });
       }
     }
@@ -187,7 +240,28 @@
     }
 
     _update(dt) {
+      if (this.input.wasAnyJustPressed(["Escape"])) {
+        if (this.inMenu && this.hasActiveRun) {
+          this.playFromMenu();
+        } else if (!this.inMenu && this.enemyManager.victoryLevel === 0 && !this.isRunEnded()) {
+          this.openMenu();
+        }
+        this.input.endFrame();
+        return;
+      }
+
+      if (this.inMenu) {
+        this.environment.update(dt, 1);
+        this.input.endFrame();
+        this._notifyHudUpdate();
+        return;
+      }
+
       if (this.enemyManager.victoryLevel > 0) {
+        if (!this._playedEndSound) {
+          this._playedEndSound = true;
+          this.sound.playVictory();
+        }
         if (this.input.wasAnyJustPressed(["Enter", "Space"])) {
           this.advanceFromVictory();
         } else if (this.input.wasAnyJustPressed(["KeyR"])) {
@@ -200,6 +274,10 @@
       }
 
       if (this.isRunEnded()) {
+        if (!this._playedEndSound) {
+          this._playedEndSound = true;
+          this.sound.playDefeat();
+        }
         if (this.input.wasAnyJustPressed(["Enter", "Space"])) {
           this.restart();
         } else if (this.input.wasAnyJustPressed(["KeyR"])) {
@@ -230,6 +308,20 @@
         this.cycleRealm();
       }
 
+      if (this.input.wasAnyJustPressed(["KeyJ", "KeyZ", "Enter"])) {
+        if (this.player.attackCooldownTimer <= 0 && this.player.attackTimer <= 0) {
+          this.sound.playSlash();
+        }
+      } else if (this.input.wasAnyJustPressed(["KeyK", "KeyX"])) {
+        if (this.player.projectileCooldownTimer <= 0 && this.player.attackTimer <= 0) {
+          this.sound.playProjectile(this.player.currentElement.id);
+        }
+      } else if (this.input.wasAnyJustPressed(["KeyL", "KeyC"])) {
+        if (this.player.specialCooldownTimer <= 0 && this.player.attackTimer <= 0) {
+          this.sound.playProjectile(this.player.currentElement.id);
+        }
+      }
+
       const wave = this.enemyManager.wave;
       const obstacles = this.environment.getActiveObstacles(wave);
 
@@ -244,6 +336,7 @@
         obstacles,
         (hazard, knockDir) => {
           if (this.player.takeDamage(10, knockDir)) {
+            this.sound.playHurt();
             this.renderer.triggerShake(6, 0.16);
           }
         }
@@ -255,9 +348,13 @@
         this.player,
         (evt) => {
           if (evt.playerDamaged) {
+            this.sound.playHurt();
             this.renderer.triggerShake(7, 0.2);
-          } else if (evt.effectiveness === "weak") {
-            this.renderer.triggerShake(4.5, 0.14);
+          } else if (evt.effectiveness) {
+            this.sound.playHit(evt.effectiveness);
+            if (evt.effectiveness === "weak") {
+              this.renderer.triggerShake(4.5, 0.14);
+            }
           }
         },
         this.collision,

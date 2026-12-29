@@ -615,6 +615,21 @@
       }
     }
 
+    /** Clear saved level unlocks and best score back to fresh state. */
+    resetProgress() {
+      this.level2Unlocked = false;
+      this.level3Unlocked = false;
+      this.bestScore = 0;
+      try {
+        window.localStorage.removeItem(LEVEL2_UNLOCK_KEY);
+        window.localStorage.removeItem(LEVEL3_UNLOCK_KEY);
+        window.localStorage.removeItem(BEST_SCORE_KEY);
+      } catch (_) {
+        // Ignore storage restrictions
+      }
+      this.startLevel(1, false);
+    }
+
     /** Add points to score and update bestScore if exceeded. */
     addScore(points) {
       if (points <= 0) return;

@@ -3,10 +3,11 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
-  <title>ElementSwitch — Phase 17 (Win &amp; Loss System)</title>
+  <title>ElementSwitch — Phase 18 (Main Menu &amp; Level Select)</title>
   <link rel="stylesheet" href="css/style.css" />
   <script defer src="js/config.js"></script>
   <script defer src="js/assets.js"></script>
+  <script defer src="js/audio.js"></script>
   <script defer src="js/input.js"></script>
   <script defer src="js/environment.js"></script>
   <script defer src="js/collision.js"></script>
@@ -22,7 +23,7 @@
   <div class="app-shell" id="appShell">
     <header class="top-bar">
       <div class="brand">
-        <span class="brand-badge">PHASE 17</span>
+        <span class="brand-badge">PHASE 18</span>
         <h1>ElementSwitch</h1>
       </div>
 
@@ -31,6 +32,12 @@
         <span class="hud-stat-pill" id="hudScoreStat">Score 0</span>
         <span class="hud-stat-pill" id="hudDefeatedStat">KO 0</span>
         <span class="hud-stat-pill" id="hudTimerStat">Lvl 1 • 1:30</span>
+        <button type="button" class="realm-btn" id="menuBtn" title="Main Menu (Esc)">
+          🏠 Menu
+        </button>
+        <button type="button" class="realm-btn" id="restartTopBtn" title="Restart Current Level">
+          ↻ Restart
+        </button>
         <button
           type="button"
           class="realm-btn level-unlock-btn"
@@ -45,7 +52,7 @@
           class="realm-btn level-unlock-btn"
           id="level3NavBtn"
           disabled
-          title="Reach Level 3 to unlock Boss Battle"
+          title="Complete Level 2 to unlock Boss Battle"
         >
           🔒 Boss
         </button>
@@ -56,6 +63,15 @@
           title="Switch Fantasy Battle Realm (R)"
         >
           Realm: Obsidian Sanctum
+        </button>
+        <button
+          type="button"
+          class="icon-btn"
+          id="soundToggleBtn"
+          title="Toggle Sound Effects"
+          aria-label="Toggle Sound Effects"
+        >
+          🔊
         </button>
         <span class="viewport-badge" id="viewportBadge" title="Logical Canvas Resolution & Scale">
           960×540
@@ -79,10 +95,137 @@
     <main class="stage-wrapper" id="stageWrapper">
       <div class="canvas-frame" id="canvasFrame">
         <canvas id="gameCanvas" width="960" height="540" aria-label="ElementSwitch 2D Game Screen"></canvas>
+
         <div class="loading-overlay" id="loadingOverlay">
           <div class="spinner" aria-hidden="true"></div>
           <p>Loading Fantasy Battle Arena...</p>
         </div>
+
+        <!-- Main Menu, Level Selection, Instructions & Sound Settings Overlay -->
+        <div class="menu-overlay" id="mainMenuOverlay" role="dialog" aria-modal="true" aria-label="ElementSwitch Main Menu">
+          <div class="menu-card" data-view="home" id="menuHomeView">
+            <div class="menu-crests" aria-hidden="true">
+              <img src="assets/images/fire.svg" alt="" width="34" height="34" />
+              <img src="assets/images/ice.svg" alt="" width="38" height="38" />
+              <img src="assets/images/lightning.svg" alt="" width="34" height="34" />
+            </div>
+            <h2 class="menu-title">ELEMENT SWITCH</h2>
+            <p class="menu-tagline">Master Fire, Ice &amp; Lightning across the Fantasy Arena</p>
+            <div class="menu-best-pill" id="menuBestScore">Best Score: 0</div>
+
+            <div class="menu-btn-stack">
+              <button type="button" class="menu-btn primary" id="menuPlayBtn">▶ Play Game</button>
+              <div class="menu-btn-row">
+                <button type="button" class="menu-btn" id="menuLevelsBtn">🗺 Level Select</button>
+                <button type="button" class="menu-btn" id="menuInstructionsBtn">📖 Instructions</button>
+              </div>
+              <div class="menu-btn-row">
+                <button type="button" class="menu-btn" id="menuSettingsBtn">🔊 Sound &amp; Settings</button>
+                <button type="button" class="menu-btn" id="menuRestartBtn">↻ Restart Level</button>
+              </div>
+            </div>
+          </div>
+
+          <div class="menu-card wide hidden" data-view="levels" id="menuLevelsView">
+            <div class="menu-sub-header">
+              <h2>SELECT LEVEL</h2>
+              <button type="button" class="menu-back-btn" data-back="home">← Back</button>
+            </div>
+            <p class="menu-tagline">Complete each level to unlock the next challenge</p>
+
+            <div class="level-grid">
+              <button type="button" class="level-card" id="levelCard1" data-level="1">
+                <div class="level-card-top">
+                  <span class="level-num">LEVEL 1</span>
+                  <span class="level-status unlocked" id="levelStatus1">🔓 Unlocked</span>
+                </div>
+                <strong>Elemental Training</strong>
+                <p>Beginner arena introducing Fire, Ice &amp; Lightning against basic enemies (90s).</p>
+              </button>
+
+              <button type="button" class="level-card" id="levelCard2" data-level="2" disabled>
+                <div class="level-card-top">
+                  <span class="level-num">LEVEL 2</span>
+                  <span class="level-status locked" id="levelStatus2">🔒 Locked</span>
+                </div>
+                <strong>Element Challenges</strong>
+                <p>Faster AI enemies, moving barriers &amp; weakness-required shields (45s).</p>
+              </button>
+
+              <button type="button" class="level-card" id="levelCard3" data-level="3" disabled>
+                <div class="level-card-top">
+                  <span class="level-num">LEVEL 3</span>
+                  <span class="level-status locked" id="levelStatus3">🔒 Locked</span>
+                </div>
+                <strong>Elemental Archon (Boss)</strong>
+                <p>Timed Boss battle with shifting weaknesses &amp; special attacks (60s).</p>
+              </button>
+            </div>
+          </div>
+
+          <div class="menu-card wide hidden" data-view="instructions" id="menuInstructionsView">
+            <div class="menu-sub-header">
+              <h2>INSTRUCTIONS</h2>
+              <button type="button" class="menu-back-btn" data-back="home">← Back</button>
+            </div>
+
+            <div class="instructions-grid">
+              <div class="info-box">
+                <h3>Controls</h3>
+                <ul>
+                  <li><kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd> / Arrows — Move, Jump &amp; Drop</li>
+                  <li><kbd>1</kbd> <kbd>2</kbd> <kbd>3</kbd> / <kbd>Space</kbd> — Switch Element</li>
+                  <li><kbd>J</kbd> / Left-Click — Melee Elemental Slash</li>
+                  <li><kbd>K</kbd> / Right-Click — Elemental Projectile</li>
+                  <li><kbd>L</kbd> / <kbd>Shift+Click</kbd> — Elemental Special</li>
+                  <li><kbd>R</kbd> Realm • <kbd>F</kbd> Fullscreen • <kbd>Esc</kbd> Menu</li>
+                </ul>
+              </div>
+              <div class="info-box">
+                <h3>Element Weakness Counter</h3>
+                <ul>
+                  <li><span class="tag-fire">[1] Fire</span> defeats <strong>Storm Stalker</strong> (Lightning)</li>
+                  <li><span class="tag-ice">[2] Ice</span> defeats <strong>Ember Brute</strong> (Fire) &amp; slows</li>
+                  <li><span class="tag-volt">[3] Lightning</span> defeats <strong>Frost Wraith</strong> (Ice)</li>
+                  <li>Match the overhead <strong>WEAK</strong> badge for <strong>2× bonus damage</strong> &amp; break Level 2/3 shields!</li>
+                </ul>
+              </div>
+            </div>
+          </div>
+
+          <div class="menu-card hidden" data-view="settings" id="menuSettingsView">
+            <div class="menu-sub-header">
+              <h2>SOUND &amp; SETTINGS</h2>
+              <button type="button" class="menu-back-btn" data-back="home">← Back</button>
+            </div>
+
+            <div class="settings-list">
+              <div class="setting-row">
+                <span>Sound Effects</span>
+                <button type="button" class="menu-btn compact" id="settingSoundBtn">🔊 Enabled</button>
+              </div>
+              <div class="setting-row">
+                <label for="settingVolumeSlider">Volume (<span id="settingVolumeVal">45%</span>)</label>
+                <input type="range" id="settingVolumeSlider" min="0" max="100" value="45" />
+              </div>
+              <div class="setting-row">
+                <span>Test Audio</span>
+                <button type="button" class="menu-btn compact" id="settingTestSoundBtn">♪ Play Chime</button>
+              </div>
+              <div class="setting-row">
+                <span>Current Level</span>
+                <button type="button" class="menu-btn compact" id="settingRestartBtn">↻ Restart Level</button>
+              </div>
+              <div class="setting-row">
+                <span>Saved Unlocks</span>
+                <button type="button" class="menu-btn compact danger" id="resetProgressBtn">🗑 Reset Progress</button>
+              </div>
+            </div>
+            <p class="settings-feedback" id="settingsFeedback" aria-live="polite"></p>
+          </div>
+        </div>
+
+        <!-- Unified Victory & Defeat Modal -->
         <div class="victory-overlay hidden" id="victoryOverlay" role="dialog" aria-modal="true" aria-labelledby="victoryTitle">
           <div class="victory-card" id="victoryCard">
             <span class="unlock-badge" id="victoryUnlockBadge">🔓 LEVEL 2 UNLOCKED!</span>
@@ -105,8 +248,9 @@
             </div>
 
             <div class="victory-actions">
-              <button type="button" class="victory-btn secondary" id="replayBtn">↻ Replay Level 1</button>
+              <button type="button" class="victory-btn secondary" id="replayBtn">↻ Retry Level 1</button>
               <button type="button" class="victory-btn primary" id="nextLevelBtn">▶ Next Level (Lvl 2)</button>
+              <button type="button" class="victory-btn secondary" id="menuFromEndBtn">🏠 Main Menu</button>
             </div>
           </div>
         </div>
@@ -131,8 +275,7 @@
           <span><kbd>K</kbd> Shot</span>
           <span><kbd>L</kbd> Special</span>
           <span><kbd>1</kbd>–<kbd>3</kbd> / <kbd>Space</kbd> Switch</span>
-          <span><kbd>R</kbd> Realm</span>
-          <span><kbd>F</kbd> Fullscreen</span>
+          <span><kbd>Esc</kbd> Menu</span>
         </div>
       </section>
     </main>

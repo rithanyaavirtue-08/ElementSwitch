@@ -86,6 +86,11 @@ An HTML5 Canvas elemental action/switching game built phase by phase.
 - Added explicit **game-over conditions** for both **Player Health (`0 HP`)** and **Countdown Timer (`0:00`)**.
 - Built unified interactive **Victory & Defeat screens** ([index.html](index.html), [css/style.css](css/style.css), [js/main.js](js/main.js)) displaying outcome reason, Final Score, Defeated Enemies, Best Score, **Retry Level**, and **Next Level** / **Back to Level 1** buttons.
 
+## Phase 18: Main Menu, Level Selection & Sound Settings
+- Added an interactive **Main Menu** ([index.html](index.html), [css/style.css](css/style.css), [js/main.js](js/main.js)) with **Play / Resume**, **Level Select**, **Instructions**, **Sound & Settings**, and **Restart Level** options (`Esc` toggles Menu).
+- Enforced **completion-based level unlocking** (`Level 1` → `Level 2` → `Level 3 Boss`) with persistent `localStorage` unlocks and a **Reset Progress** option.
+- Added [js/audio.js](js/audio.js) (`SoundManager`) using the Web Audio API for elemental switches, attacks, hits, victory, and defeat sound effects with Mute & Volume controls.
+
 ## Project Structure
 ```text
 ElementSwitch/
@@ -95,6 +100,7 @@ ElementSwitch/
 ├── js/
 │   ├── config.js
 │   ├── assets.js
+│   ├── audio.js
 │   ├── input.js
 │   ├── environment.js
 │   ├── collision.js
