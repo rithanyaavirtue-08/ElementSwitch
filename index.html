@@ -3,11 +3,12 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
-  <title>ElementSwitch — Phase 2</title>
+  <title>ElementSwitch — Phase 3</title>
   <link rel="stylesheet" href="css/style.css" />
   <script defer src="js/config.js"></script>
   <script defer src="js/assets.js"></script>
   <script defer src="js/input.js"></script>
+  <script defer src="js/environment.js"></script>
   <script defer src="js/player.js"></script>
   <script defer src="js/renderer.js"></script>
   <script defer src="js/game.js"></script>
@@ -17,11 +18,19 @@
   <div class="app-shell" id="appShell">
     <header class="top-bar">
       <div class="brand">
-        <span class="brand-badge">PHASE 2</span>
+        <span class="brand-badge">PHASE 3</span>
         <h1>ElementSwitch</h1>
       </div>
 
       <div class="top-actions">
+        <button
+          type="button"
+          class="realm-btn"
+          id="realmBtn"
+          title="Switch Fantasy Battle Realm (R)"
+        >
+          Realm: Obsidian Sanctum
+        </button>
         <span class="viewport-badge" id="viewportBadge" title="Logical Canvas Resolution & Scale">
           960×540
         </span>
@@ -46,7 +55,7 @@
         <canvas id="gameCanvas" width="960" height="540" aria-label="ElementSwitch 2D Game Screen"></canvas>
         <div class="loading-overlay" id="loadingOverlay">
           <div class="spinner" aria-hidden="true"></div>
-          <p>Initializing 2D Render Engine...</p>
+          <p>Loading Fantasy Battle Arena...</p>
         </div>
       </div>
 
@@ -56,13 +65,16 @@
         <div class="touch-controls" id="touchControls" aria-label="Touch Movement Controls">
           <button type="button" class="touch-btn" data-action="left" aria-label="Move Left">◀</button>
           <button type="button" class="touch-btn" data-action="jump" aria-label="Jump">▲</button>
+          <button type="button" class="touch-btn" data-action="drop" aria-label="Drop">▼</button>
           <button type="button" class="touch-btn" data-action="right" aria-label="Move Right">▶</button>
         </div>
 
         <div class="controls-hint">
           <span><kbd>A</kbd><kbd>D</kbd> / <kbd>◀</kbd><kbd>▶</kbd> Move</span>
           <span><kbd>W</kbd> / <kbd>▲</kbd> Jump</span>
+          <span><kbd>S</kbd> / <kbd>▼</kbd> Drop</span>
           <span><kbd>1</kbd>–<kbd>4</kbd> / <kbd>Space</kbd> Switch</span>
+          <span><kbd>R</kbd> Realm</span>
           <span><kbd>F</kbd> Fullscreen</span>
         </div>
       </section>

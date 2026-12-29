@@ -3,7 +3,7 @@
 
   const ElementSwitch = (global.ElementSwitch = global.ElementSwitch || {});
 
-  /** Player orb with horizontal movement, jumping, elemental switching, and aura particles. */
+  /** Player orb with horizontal movement, jumping, platform landing, and elemental particles. */
   class Player {
     constructor(x, y) {
       const cfg = ElementSwitch.CONFIG.player;
@@ -15,6 +15,7 @@
       this.grounded = false;
       this.elementIndex = 0;
       this.switchFlash = 0;
+      this.dropThroughTimer = 0;
       this.particles = [];
       this.particleTimer = 0;
     }
@@ -73,11 +74,28 @@
     }
 
     /**
-     * Update movement, physics, and elemental particles.
+     * Find the highest supporting surface Y directly beneath the player for shadow projection.
+     * @param {Array<{x: number, y: number, width: number}>} platforms
+     * @returns {number}
+     */
+    _findSupportY(platforms) {
+      let supportY = ElementSwitch.CONFIG.floorY;
+      const footY = this.y + this.radius;
+      for (const plat of platforms) {
+        if (this.x >= plat.x && this.x <= plat.x + plat.width && plat.y >= footY - 4) {
+          supportY = Math.min(supportY, plat.y);
+        }
+      }
+      return supportY;
+    }
+
+    /**
+     * Update movement, platform collisions, and elemental particles.
      * @param {number} dt Delta time in seconds
      * @param {ElementSwitch.InputHandler} input
+     * @param {Array<{x: number, y: number, width: number, height: number}>} [platforms]
      */
-    update(dt, input) {
+    update(dt, input, platforms = []) {
       const cfg = ElementSwitch.CONFIG;
       const elem = this.currentElement;
 
@@ -87,11 +105,23 @@
 
       this.vx = moveDir * cfg.player.baseSpeed * elem.speedMultiplier;
 
+      if (this.dropThroughTimer > 0) {
+        this.dropThroughTimer = Math.max(0, this.dropThroughTimer - dt);
+      }
+
+      if (this.grounded && input.wasAnyJustPressed(["ArrowDown", "KeyS"])) {
+        if (this.y + this.radius < cfg.floorY - 2) {
+          this.dropThroughTimer = 0.22;
+          this.grounded = false;
+        }
+      }
+
       if (this.grounded && input.wasAnyJustPressed(["ArrowUp", "KeyW"])) {
         this.vy = cfg.player.jumpVelocity;
         this.grounded = false;
       }
 
+      const prevBottom = this.y + this.radius;
       this.vy += cfg.player.baseGravity * elem.gravityMultiplier * dt;
       this.x += this.vx * dt;
       this.y += this.vy * dt;
@@ -103,7 +133,23 @@
         this.x = cfg.canvasWidth - this.radius;
       }
 
-      // Ground collision
+      this.grounded = false;
+
+      // One-way platform landing while descending
+      if (this.vy >= 0 && this.dropThroughTimer <= 0) {
+        const currBottom = this.y + this.radius;
+        for (const plat of platforms) {
+          const withinX = this.x + this.radius * 0.55 >= plat.x && this.x - this.radius * 0.55 <= plat.x + plat.width;
+          if (withinX && prevBottom <= plat.y + 6 && currBottom >= plat.y) {
+            this.y = plat.y - this.radius;
+            this.vy = 0;
+            this.grounded = true;
+            break;
+          }
+        }
+      }
+
+      // Ground floor collision
       if (this.y + this.radius >= cfg.floorY) {
         this.y = cfg.floorY - this.radius;
         this.vy = 0;
@@ -132,11 +178,12 @@
     }
 
     /**
-     * Render particles, elemental glow, player body, and emblem icon.
+     * Render particles, surface shadow, elemental glow, player body, and emblem icon.
      * @param {CanvasRenderingContext2D} ctx
      * @param {ElementSwitch.AssetLoader} assets
+     * @param {Array<{x: number, y: number, width: number}>} [platforms]
      */
-    render(ctx, assets) {
+    render(ctx, assets, platforms = []) {
       const elem = this.currentElement;
 
       // Render particles
@@ -151,13 +198,13 @@
         ctx.restore();
       }
 
-      // Ground shadow
-      const floorY = ElementSwitch.CONFIG.floorY;
-      const heightRatio = Math.max(0.25, 1 - (floorY - (this.y + this.radius)) / 240);
+      // Dynamic shadow projected onto nearest platform or floor
+      const supportY = this._findSupportY(platforms);
+      const heightRatio = Math.max(0.25, 1 - (supportY - (this.y + this.radius)) / 240);
       ctx.save();
-      ctx.fillStyle = "rgba(0, 0, 0, 0.38)";
+      ctx.fillStyle = "rgba(0, 0, 0, 0.42)";
       ctx.beginPath();
-      ctx.ellipse(this.x, floorY + 4, this.radius * heightRatio, 6 * heightRatio, 0, 0, Math.PI * 2);
+      ctx.ellipse(this.x, supportY + 3, this.radius * heightRatio, 5.5 * heightRatio, 0, 0, Math.PI * 2);
       ctx.fill();
       ctx.restore();
 

@@ -3,18 +3,20 @@
 
   const ElementSwitch = (global.ElementSwitch = global.ElementSwitch || {});
 
-  /** Main game controller coordinating loop, input, state updates, and the Renderer. */
+  /** Main game controller coordinating loop, input, environment, player, and Renderer. */
   class Game {
     /**
      * @param {HTMLCanvasElement} canvas
      * @param {ElementSwitch.AssetLoader} assets
-     * @param {{ onElementChange?: Function, onViewportChange?: Function }} [callbacks]
+     * @param {{ onElementChange?: Function, onViewportChange?: Function, onRealmChange?: Function }} [callbacks]
      */
     constructor(canvas, assets, callbacks = {}) {
       this.canvas = canvas;
       this.assets = assets;
       this.onElementChange = callbacks.onElementChange;
+      this.onRealmChange = callbacks.onRealmChange;
       this.input = new ElementSwitch.InputHandler();
+      this.environment = new ElementSwitch.Environment();
       this.renderer = new ElementSwitch.Renderer(canvas, assets, callbacks.onViewportChange);
       this.player = new ElementSwitch.Player(
         ElementSwitch.CONFIG.canvasWidth / 2,
@@ -37,6 +39,7 @@
       this.lastTime = performance.now();
       this.renderer.resize();
       this._notifyElementChange();
+      this._notifyRealmChange();
       this._rafId = requestAnimationFrame(this._loop);
     }
 
@@ -58,9 +61,21 @@
       this.switchElement(this.player.elementIndex + step);
     }
 
+    /** Switch between alternative fantasy battle realms. */
+    cycleRealm() {
+      this.environment.cycleRealm();
+      this._notifyRealmChange();
+    }
+
     _notifyElementChange() {
       if (typeof this.onElementChange === "function") {
         this.onElementChange(this.player.currentElement, this.player.elementIndex);
+      }
+    }
+
+    _notifyRealmChange() {
+      if (typeof this.onRealmChange === "function") {
+        this.onRealmChange(this.environment.currentRealm);
       }
     }
 
@@ -78,6 +93,7 @@
       this._update(dt);
       this.renderer.renderFrame({
         player: this.player,
+        environment: this.environment,
         elapsedTime: this.elapsedTime,
         fps: this.fps,
       });
@@ -97,9 +113,12 @@
         this.cycleElement(1);
       } else if (this.input.wasAnyJustPressed(["KeyQ"])) {
         this.cycleElement(-1);
+      } else if (this.input.wasAnyJustPressed(["KeyR"])) {
+        this.cycleRealm();
       }
 
-      this.player.update(dt, this.input);
+      this.environment.update(dt);
+      this.player.update(dt, this.input, this.environment.platforms);
       this.input.endFrame();
     }
 

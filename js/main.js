@@ -7,6 +7,7 @@
     left: "ArrowLeft",
     right: "ArrowRight",
     jump: "ArrowUp",
+    drop: "ArrowDown",
   };
 
   /** Build HUD element buttons and wire them to the Game instance. */
@@ -97,6 +98,14 @@
     });
   }
 
+  /** Update realm toggle button label whenever the fantasy arena switches. */
+  function updateRealmButton(realm) {
+    const btn = document.getElementById("realmBtn");
+    if (btn) {
+      btn.textContent = `Realm: ${realm.name}`;
+    }
+  }
+
   /** Update top-bar canvas resolution & DPR badge on resize. */
   function updateViewportBadge(metrics) {
     const badge = document.getElementById("viewportBadge");
@@ -111,6 +120,7 @@
     const buttonContainer = document.getElementById("elementButtons");
     const touchContainer = document.getElementById("touchControls");
     const fullscreenBtn = document.getElementById("fullscreenBtn");
+    const realmBtn = document.getElementById("realmBtn");
 
     const assets = new ElementSwitch.AssetLoader();
     await assets.loadAll();
@@ -119,11 +129,15 @@
     const game = new ElementSwitch.Game(canvas, assets, {
       onElementChange: (elem, idx) => updateHud(elem, idx, hudButtons),
       onViewportChange: updateViewportBadge,
+      onRealmChange: updateRealmButton,
     });
 
     hudButtons = setupElementButtons(buttonContainer, game);
     setupTouchControls(touchContainer, game.input);
     setupFullscreen(appShell, fullscreenBtn);
+    if (realmBtn) {
+      realmBtn.addEventListener("click", () => game.cycleRealm());
+    }
 
     if (loadingOverlay) {
       loadingOverlay.classList.add("hidden");
