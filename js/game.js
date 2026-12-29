@@ -69,6 +69,15 @@
       this._notifyRealmChange();
     }
 
+    /** Reset player, enemies, and projectiles after defeat. */
+    restart() {
+      const cfg = ElementSwitch.CONFIG;
+      this.player.reset(cfg.canvasWidth / 2, cfg.floorY - cfg.player.halfHeight);
+      this.projectileManager.projectiles = [];
+      this.projectileManager.particles = [];
+      this.enemyManager.reset();
+    }
+
     _notifyElementChange() {
       if (typeof this.onElementChange === "function") {
         this.onElementChange(this.player.currentElement, this.player.elementIndex);
@@ -106,6 +115,12 @@
     }
 
     _update(dt) {
+      if (!this.player.alive && this.input.wasAnyJustPressed(["Enter", "Space"])) {
+        this.restart();
+        this.input.endFrame();
+        return;
+      }
+
       const elementBindings = [
         ["Digit1", "Numpad1"],
         ["Digit2", "Numpad2"],
@@ -126,9 +141,22 @@
       }
 
       this.environment.update(dt);
+      this.renderer.updateEffects(dt);
       this.player.update(dt, this.input, this.environment.platforms, this.projectileManager);
       this.projectileManager.update(dt);
-      this.enemyManager.update(dt, this.player.getAttackHitbox(), this.projectileManager);
+      this.enemyManager.update(
+        dt,
+        this.player.getAttackHitbox(),
+        this.projectileManager,
+        this.player,
+        (evt) => {
+          if (evt.playerDamaged) {
+            this.renderer.triggerShake(7, 0.2);
+          } else if (evt.effectiveness === "weak") {
+            this.renderer.triggerShake(4.5, 0.14);
+          }
+        }
+      );
       this.input.endFrame();
     }
 

@@ -34,6 +34,10 @@
         offsetY: 0,
       };
 
+      this.shakeTimer = 0;
+      this.shakeDuration = 0;
+      this.shakeIntensity = 0;
+
       this._handleResize = this.resize.bind(this);
 
       if (typeof ResizeObserver === "function" && canvas.parentElement) {
@@ -84,6 +88,23 @@
       }
     }
 
+    /** Trigger a short screen-shake effect on heavy/weakness hits or player damage. */
+    triggerShake(intensity = 5, duration = 0.16) {
+      this.shakeIntensity = Math.max(this.shakeIntensity, intensity);
+      this.shakeDuration = Math.max(this.shakeDuration, duration);
+      this.shakeTimer = Math.max(this.shakeTimer, duration);
+    }
+
+    /** Advance transient camera effects. */
+    updateEffects(dt) {
+      if (this.shakeTimer > 0) {
+        this.shakeTimer = Math.max(0, this.shakeTimer - dt);
+        if (this.shakeTimer === 0) {
+          this.shakeIntensity = 0;
+        }
+      }
+    }
+
     /**
      * Render one complete 2D frame across background, arena, entity, and lighting layers.
      * @param {{ player: ElementSwitch.Player, environment: ElementSwitch.Environment, elapsedTime: number, fps: number }} state
@@ -92,7 +113,6 @@
       const ctx = this.ctx;
       const cfg = ElementSwitch.CONFIG;
       const { player, environment, enemyManager, projectileManager, elapsedTime, fps } = state;
-      const elem = player.currentElement;
 
       // Clear physical backing buffer (covers any letterbox margin)
       ctx.setTransform(1, 0, 0, 1, 0, 0);
@@ -114,6 +134,13 @@
       ctx.rect(0, 0, this.logicalWidth, this.logicalHeight);
       ctx.clip();
 
+      // Apply micro screen shake to world layers
+      ctx.save();
+      if (this.shakeTimer > 0 && this.shakeDuration > 0) {
+        const mag = this.shakeIntensity * (this.shakeTimer / this.shakeDuration);
+        ctx.translate((Math.random() - 0.5) * 2 * mag, (Math.random() - 0.5) * 2 * mag);
+      }
+
       environment.renderBackground(ctx, { player, elapsedTime });
       environment.renderArena(ctx, { player, elapsedTime });
       if (enemyManager) {
@@ -124,6 +151,8 @@
       }
       player.render(ctx, this.assets, environment.platforms);
       environment.renderForegroundEffects(ctx, { elapsedTime });
+      ctx.restore();
+
       this._renderOverlay(ctx, cfg, player, environment.currentRealm, enemyManager, fps);
 
       ctx.restore();
@@ -194,8 +223,42 @@
         slotX += slotW + 6;
       });
 
-      // Attack skills & Special cooldown strip below HUD card
-      const barY = cardY + cardH + 6;
+      // Player Health Bar directly below HUD card
+      const hpBarX = cardX;
+      const hpBarY = cardY + cardH + 6;
+      const hpBarW = 276;
+      const hpBarH = 20;
+      const hpRatio = Math.max(0, player.hp / player.maxHp);
+      const trailRatio = Math.max(hpRatio, player.displayHp / player.maxHp);
+
+      ctx.fillStyle = "rgba(8, 12, 24, 0.84)";
+      ctx.strokeStyle = hpRatio <= 0.3 ? "#ef4444" : "rgba(148, 163, 184, 0.35)";
+      ctx.lineWidth = 1.4;
+      ctx.beginPath();
+      ctx.roundRect(hpBarX, hpBarY, hpBarW, hpBarH, 6);
+      ctx.fill();
+      ctx.stroke();
+
+      if (trailRatio > hpRatio) {
+        ctx.fillStyle = "rgba(255, 255, 255, 0.7)";
+        ctx.beginPath();
+        ctx.roundRect(hpBarX + 2, hpBarY + 2, Math.max(4, (hpBarW - 4) * trailRatio), hpBarH - 4, 4);
+        ctx.fill();
+      }
+      if (hpRatio > 0) {
+        const hpColor = hpRatio > 0.5 ? "#22c55e" : hpRatio > 0.28 ? "#f59e0b" : "#ef4444";
+        ctx.fillStyle = hpColor;
+        ctx.beginPath();
+        ctx.roundRect(hpBarX + 2, hpBarY + 2, Math.max(4, (hpBarW - 4) * hpRatio), hpBarH - 4, 4);
+        ctx.fill();
+      }
+
+      ctx.fillStyle = "#f8fafc";
+      ctx.font = "700 11px ui-monospace, Consolas, monospace";
+      ctx.fillText(`HP  ${player.hp} / ${player.maxHp}`, hpBarX + 10, hpBarY + 13.5);
+
+      // Attack skills & Special cooldown strip below Player Health Bar
+      const barY = hpBarY + hpBarH + 6;
       const specMax = cfg.player.specialCooldown;
       const specReady = player.specialCooldownTimer <= 0;
       const specFill = specReady ? 1 : Math.max(0, 1 - player.specialCooldownTimer / specMax);
@@ -226,6 +289,46 @@
       const info = `${waveText}${realm.name} | FPS: ${fps}`;
       const textWidth = ctx.measureText(info).width;
       ctx.fillText(info, cfg.canvasWidth - textWidth - 18, 28);
+
+      // Red damage screen-edge flash when player takes a hit
+      if (player.damageFlash > 0) {
+        const dmgVig = ctx.createRadialGradient(
+          cfg.canvasWidth / 2,
+          cfg.canvasHeight / 2,
+          cfg.canvasWidth * 0.25,
+          cfg.canvasWidth / 2,
+          cfg.canvasHeight / 2,
+          cfg.canvasWidth * 0.65
+        );
+        dmgVig.addColorStop(0, "rgba(239, 68, 68, 0)");
+        dmgVig.addColorStop(1, `rgba(239, 68, 68, ${(player.damageFlash * 0.42).toFixed(3)})`);
+        ctx.fillStyle = dmgVig;
+        ctx.fillRect(0, 0, cfg.canvasWidth, cfg.canvasHeight);
+      }
+
+      // Game Over overlay if player HP reaches 0
+      if (!player.alive) {
+        ctx.fillStyle = "rgba(6, 9, 18, 0.72)";
+        ctx.fillRect(0, 0, cfg.canvasWidth, cfg.canvasHeight);
+
+        ctx.textAlign = "center";
+        ctx.fillStyle = "#ef4444";
+        ctx.font = "800 42px 'Segoe UI', system-ui, sans-serif";
+        ctx.fillText("DEFEATED", cfg.canvasWidth / 2, cfg.canvasHeight / 2 - 22);
+
+        ctx.fillStyle = "#e2e8f0";
+        ctx.font = "600 16px 'Segoe UI', system-ui, sans-serif";
+        const stats = enemyManager
+          ? `Reached Wave ${enemyManager.wave}  •  Enemies Defeated: ${enemyManager.defeatedCount}`
+          : "Battle Ended";
+        ctx.fillText(stats, cfg.canvasWidth / 2, cfg.canvasHeight / 2 + 12);
+
+        ctx.fillStyle = "#94a3b8";
+        ctx.font = "600 14px ui-monospace, Consolas, monospace";
+        ctx.fillText("Press ENTER, SPACE, or Click to Restart", cfg.canvasWidth / 2, cfg.canvasHeight / 2 + 46);
+        ctx.textAlign = "left";
+      }
+
       ctx.restore();
     }
 

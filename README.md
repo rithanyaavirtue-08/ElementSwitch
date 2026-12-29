@@ -41,6 +41,11 @@ An HTML5 Canvas elemental action/switching game built phase by phase.
   - `K` / `X` (or Right-Click): Elemental Projectile Shot
   - `L` / `C` (or `Shift+Click`): Elemental Special Burst (**Meteor Volley**, **Glacier Fan**, or piercing **Storm Surge**)
 
+## Phase 8: Health and Damage System
+- Added a full player health system (`100 HP`, invulnerability frames, knockback, wave-clear healing, and Defeated/Restart flow) in [js/player.js](js/player.js) and [js/game.js](js/game.js).
+- Added enemy contact damage alongside the `2×` weakness bonus damage (`WEAK!`) and `0.5×` resistance system in [js/enemy.js](js/enemy.js).
+- Added smooth trailing damage-drain health bars for both the player and all enemies, micro screen-shake, red edge damage vignette, hit-flashes, and floating damage popups in [js/renderer.js](js/renderer.js).
+
 ## Project Structure
 ```text
 ElementSwitch/

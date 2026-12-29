@@ -22,6 +22,7 @@
       speed: 56,
       halfWidth: 22,
       halfHeight: 28,
+      contactDamage: 18,
       color: "#ff6d00",
       bodyDark: "#2b130d",
       coreColor: "#ffe082",
@@ -36,6 +37,7 @@
       speed: 78,
       halfWidth: 19,
       halfHeight: 28,
+      contactDamage: 14,
       color: "#38bdf8",
       bodyDark: "#0c2238",
       coreColor: "#e0f2fe",
@@ -50,6 +52,7 @@
       speed: 112,
       halfWidth: 18,
       halfHeight: 24,
+      contactDamage: 16,
       color: "#facc15",
       bodyDark: "#252009",
       coreColor: "#fef9c3",
@@ -80,8 +83,10 @@
 
       this.facing = x < ElementSwitch.CONFIG.canvasWidth / 2 ? 1 : -1;
       this.speed = def.speed;
+      this.contactDamage = def.contactDamage;
       this.maxHp = def.maxHp;
       this.hp = def.maxHp;
+      this.displayHp = def.maxHp;
       this.alive = true;
 
       this.animTime = Math.random() * 6;
@@ -98,13 +103,14 @@
     takeDamage(baseDamage, attackerElementId, knockbackDir) {
       if (!this.alive) return null;
 
+      const combat = ElementSwitch.CONFIG.combat;
       let multiplier = 1;
       let effectiveness = "normal";
       if (attackerElementId === this.weaknessId) {
-        multiplier = 2;
+        multiplier = combat.weaknessMultiplier;
         effectiveness = "weak";
       } else if (attackerElementId === this.elementId) {
-        multiplier = 0.5;
+        multiplier = combat.resistMultiplier;
         effectiveness = "resist";
       }
 
@@ -127,6 +133,7 @@
     update(dt) {
       if (!this.alive) return;
       this.animTime += dt;
+      this.displayHp += (this.hp - this.displayHp) * Math.min(1, dt * 8);
 
       if (this.hitFlash > 0) {
         this.hitFlash = Math.max(0, this.hitFlash - dt * 5);
@@ -356,6 +363,13 @@
       ctx.stroke();
 
       const hpRatio = Math.max(0, this.hp / this.maxHp);
+      const trailRatio = Math.max(hpRatio, this.displayHp / this.maxHp);
+      if (trailRatio > hpRatio) {
+        ctx.fillStyle = "rgba(255, 255, 255, 0.72)";
+        ctx.beginPath();
+        ctx.roundRect(barX + 1, barY + 1, Math.max(4, (barW - 2) * trailRatio), barH - 2, 3);
+        ctx.fill();
+      }
       if (hpRatio > 0) {
         const hpColor = hpRatio > 0.5 ? "#22c55e" : hpRatio > 0.25 ? "#f59e0b" : "#ef4444";
         ctx.fillStyle = hpColor;
@@ -441,19 +455,32 @@
       });
     }
 
-    _applyHit(enemy, baseDamage, elementId, knockbackDir) {
+    /** Reset wave progress and respawn wave 1. */
+    reset() {
+      this.wave = 1;
+      this.defeatedCount = 0;
+      this.respawnTimer = 0;
+      this.popups = [];
+      this.particles = [];
+      this.spawnWave();
+    }
+
+    _applyHit(enemy, baseDamage, elementId, knockbackDir, onCombatEvent) {
       const attackerElem = this.elementMap.get(elementId);
       const result = enemy.takeDamage(baseDamage, elementId, knockbackDir);
       if (!result) return;
 
       this._addDamagePopup(enemy, result, attackerElem ? attackerElem.color : "#ffffff");
+      if (typeof onCombatEvent === "function") {
+        onCombatEvent(result);
+      }
       if (result.defeated) {
         this.defeatedCount += 1;
         this._spawnDefeatBurst(enemy);
       }
     }
 
-    update(dt, attackHitbox, projectileManager = null) {
+    update(dt, attackHitbox, projectileManager = null, player = null, onCombatEvent = null) {
       // 1. Resolve melee slash hitbox against living enemies
       if (attackHitbox && attackHitbox.active) {
         for (const enemy of this.enemies) {
@@ -466,7 +493,7 @@
 
           if (overlapX && overlapY) {
             enemy.lastHitAttackId = attackHitbox.attackId;
-            this._applyHit(enemy, 25, attackHitbox.elementId, attackHitbox.facing);
+            this._applyHit(enemy, 25, attackHitbox.elementId, attackHitbox.facing, onCombatEvent);
           }
         }
       }
@@ -484,7 +511,7 @@
             if (!hitX || !hitY) continue;
 
             proj.hitEnemyIds.add(enemy.id);
-            this._applyHit(enemy, proj.damage, proj.elementId, proj.facing);
+            this._applyHit(enemy, proj.damage, proj.elementId, proj.facing, onCombatEvent);
             projectileManager.spawnImpactBurst(proj.x, proj.y, proj.color, 10);
 
             // Fireball splash damages nearby enemies
@@ -493,7 +520,7 @@
                 if (!other.alive || other.id === enemy.id) continue;
                 const dist = Math.hypot(other.x - proj.x, other.y - proj.y);
                 if (dist <= proj.splashRadius + other.halfWidth) {
-                  this._applyHit(other, Math.round(proj.damage * 0.6), proj.elementId, proj.facing);
+                  this._applyHit(other, Math.round(proj.damage * 0.6), proj.elementId, proj.facing, onCombatEvent);
                 }
               }
             }
@@ -511,6 +538,30 @@
         if (enemy.alive) {
           aliveCount += 1;
           enemy.update(dt);
+
+          // 3. Enemy contact damage against player
+          if (player && player.alive && player.invulnTimer <= 0) {
+            const touchX = Math.abs(player.x - enemy.x) <= player.halfWidth + enemy.halfWidth - 4;
+            const touchY = Math.abs(player.y - enemy.y) <= player.halfHeight + enemy.halfHeight - 6;
+            if (touchX && touchY) {
+              const knockDir = player.x >= enemy.x ? 1 : -1;
+              if (player.takeDamage(enemy.contactDamage, knockDir)) {
+                this.popups.push({
+                  x: player.x,
+                  y: player.y - player.halfHeight - 16,
+                  vy: -52,
+                  life: 0.75,
+                  maxLife: 0.75,
+                  label: `-${enemy.contactDamage}`,
+                  color: "#ef4444",
+                  scale: 1.15,
+                });
+                if (typeof onCombatEvent === "function") {
+                  onCombatEvent({ playerDamaged: true });
+                }
+              }
+            }
+          }
         }
       }
 
@@ -519,6 +570,9 @@
         if (this.respawnTimer >= 1.2) {
           this.respawnTimer = 0;
           this.wave += 1;
+          if (player && player.alive) {
+            player.heal(ElementSwitch.CONFIG.combat.waveClearHeal);
+          }
           this.spawnWave();
         }
       }

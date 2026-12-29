@@ -140,6 +140,10 @@
     setupFullscreen(appShell, fullscreenBtn);
     canvas.addEventListener("contextmenu", (e) => e.preventDefault());
     canvas.addEventListener("pointerdown", (e) => {
+      if (!game.player.alive) {
+        game.restart();
+        return;
+      }
       if (e.button === 2) {
         game.player.triggerProjectile(game.projectileManager);
       } else if (e.shiftKey) {

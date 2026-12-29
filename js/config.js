@@ -14,6 +14,8 @@
     player: {
       halfWidth: 18,
       halfHeight: 30,
+      maxHp: 100,
+      invulnDuration: 0.9,
       baseSpeed: 310,
       jumpVelocity: -545,
       baseGravity: 1350,
@@ -21,6 +23,11 @@
       attackCooldown: 0.34,
       projectileCooldown: 0.30,
       specialCooldown: 1.4,
+    },
+    combat: {
+      weaknessMultiplier: 2.0,
+      resistMultiplier: 0.5,
+      waveClearHeal: 20,
     },
     elements: [
       {

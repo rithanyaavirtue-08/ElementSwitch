@@ -23,6 +23,15 @@
       this.switchFlash = 0;
       this.dropThroughTimer = 0;
 
+      // Health & damage state
+      this.maxHp = cfg.maxHp;
+      this.hp = cfg.maxHp;
+      this.displayHp = cfg.maxHp;
+      this.alive = true;
+      this.invulnTimer = 0;
+      this.damageFlash = 0;
+      this.knockbackVx = 0;
+
       // Animation state machine: "idle" | "walk" | "attack" | "jump"
       this.state = "idle";
       this.animTime = 0;
@@ -131,8 +140,49 @@
       };
     }
 
-    _spawnBurst(count, cx, cy) {
-      const color = this.currentElement.color;
+    /** Apply damage to the player if not invulnerable. Returns true if damaged. */
+    takeDamage(amount, knockbackDir = 0) {
+      if (!this.alive || this.invulnTimer > 0) return false;
+      this.hp = Math.max(0, this.hp - amount);
+      this.invulnTimer = ElementSwitch.CONFIG.player.invulnDuration;
+      this.damageFlash = 1.0;
+      this.knockbackVx = knockbackDir * 240;
+      this.vy = Math.min(this.vy, -210);
+      this._spawnBurst(12, this.x, this.y, "#ef4444");
+
+      if (this.hp <= 0) {
+        this.alive = false;
+      }
+      return true;
+    }
+
+    /** Restore player HP up to maxHp. */
+    heal(amount) {
+      if (!this.alive) return;
+      this.hp = Math.min(this.maxHp, this.hp + amount);
+    }
+
+    /** Reset player health, timers, and position for a new run. */
+    reset(x, y) {
+      this.x = x;
+      this.y = y;
+      this.vx = 0;
+      this.vy = 0;
+      this.hp = this.maxHp;
+      this.displayHp = this.maxHp;
+      this.alive = true;
+      this.invulnTimer = 0;
+      this.damageFlash = 0;
+      this.knockbackVx = 0;
+      this.attackTimer = 0;
+      this.attackCooldownTimer = 0;
+      this.projectileCooldownTimer = 0;
+      this.specialCooldownTimer = 0;
+      this.state = "idle";
+    }
+
+    _spawnBurst(count, cx, cy, overrideColor = null) {
+      const color = overrideColor || this.currentElement.color;
       for (let i = 0; i < count; i += 1) {
         const angle = (Math.PI * 2 * i) / count + Math.random() * 0.35;
         const speed = 70 + Math.random() * 140;
@@ -220,6 +270,27 @@
       const elem = this.currentElement;
       this.animTime += dt;
 
+      // Smooth trailing HP bar animation
+      this.displayHp += (this.hp - this.displayHp) * Math.min(1, dt * 8);
+
+      if (this.invulnTimer > 0) {
+        this.invulnTimer = Math.max(0, this.invulnTimer - dt);
+      }
+      if (this.damageFlash > 0) {
+        this.damageFlash = Math.max(0, this.damageFlash - dt * 3.5);
+      }
+
+      if (!this.alive) {
+        for (let i = this.particles.length - 1; i >= 0; i -= 1) {
+          const p = this.particles[i];
+          p.x += p.vx * dt;
+          p.y += p.vy * dt;
+          p.life -= dt;
+          if (p.life <= 0) this.particles.splice(i, 1);
+        }
+        return;
+      }
+
       if (this.attackCooldownTimer > 0) {
         this.attackCooldownTimer = Math.max(0, this.attackCooldownTimer - dt);
       }
@@ -241,7 +312,7 @@
         this.triggerSpecial(projectileManager);
       }
 
-      // WASD + Arrow-key horizontal movement
+      // WASD + Arrow-key horizontal movement + knockback blend
       let moveDir = 0;
       if (input.isAnyHeld(["ArrowLeft", "KeyA"])) moveDir -= 1;
       if (input.isAnyHeld(["ArrowRight", "KeyD"])) moveDir += 1;
@@ -250,7 +321,13 @@
         this.facing = moveDir;
       }
 
-      this.vx = moveDir * cfg.player.baseSpeed * elem.speedMultiplier;
+      if (Math.abs(this.knockbackVx) > 8) {
+        this.vx = this.knockbackVx;
+        this.knockbackVx *= Math.pow(0.02, dt);
+      } else {
+        this.knockbackVx = 0;
+        this.vx = moveDir * cfg.player.baseSpeed * elem.speedMultiplier;
+      }
 
       if (this.dropThroughTimer > 0) {
         this.dropThroughTimer = Math.max(0, this.dropThroughTimer - dt);
@@ -392,19 +469,22 @@
       // 4. Compute animation pose offsets
       const pose = this._computePose();
 
-      // 5. Render articulated character sprite in facing direction
-      ctx.save();
-      ctx.translate(this.x + pose.lungeX * this.facing, this.y + pose.bodyBob);
-      ctx.scale(this.facing, 1);
-      ctx.rotate(pose.torsoTilt);
+      // 5. Render articulated character sprite (blinks briefly during invulnerability)
+      const blinkHide = this.invulnTimer > 0 && Math.floor(this.invulnTimer * 18) % 2 === 1;
+      if (this.alive && !blinkHide) {
+        ctx.save();
+        ctx.translate(this.x + pose.lungeX * this.facing, this.y + pose.bodyBob);
+        ctx.scale(this.facing, 1);
+        ctx.rotate(pose.torsoTilt);
 
-      this._renderCloak(ctx, elem, pose);
-      this._renderLegs(ctx, pose);
-      this._renderTorso(ctx, elem, assets);
-      this._renderHead(ctx, elem, pose);
-      this._renderWeaponArm(ctx, elem, assets, pose);
+        this._renderCloak(ctx, elem, pose);
+        this._renderLegs(ctx, pose);
+        this._renderTorso(ctx, elem, assets);
+        this._renderHead(ctx, elem, pose);
+        this._renderWeaponArm(ctx, elem, assets, pose);
 
-      ctx.restore();
+        ctx.restore();
+      }
 
       // 6. Render elemental melee slash crescent only for melee attacks
       if (this.attackTimer > 0 && this.attackMode === "slash") {
