@@ -31,6 +31,16 @@ An HTML5 Canvas elemental action/switching game built phase by phase.
 - Implemented elemental damage multipliers (`2×` on weakness, `0.5×` on matching resistance, `1×` neutral), floating damage popups, knockback, and wave respawning.
 - Rendered live **HP bars** and **weakness badges** (with matching element icon and hotkey) directly above every enemy, glowing when the player selects the countering element.
 
+## Phase 7: Attack System
+- Added [js/projectiles.js](js/projectiles.js) with Fire, Ice, and Lightning projectile attacks:
+  - **Fireball** (arcing blaze with AoE splash damage)
+  - **Frost Lance** (fast ice shard that chills/slows enemies)
+  - **Volt Bolt** (high-velocity crackling lightning spear)
+- Implemented 3 distinct attack controls via keyboard:
+  - `J` / `Z` / `Enter`: Melee Elemental Slash
+  - `K` / `X` (or Right-Click): Elemental Projectile Shot
+  - `L` / `C` (or `Shift+Click`): Elemental Special Burst (**Meteor Volley**, **Glacier Fan**, or piercing **Storm Surge**)
+
 ## Project Structure
 ```text
 ElementSwitch/
@@ -42,6 +52,7 @@ ElementSwitch/
 │   ├── assets.js
 │   ├── input.js
 │   ├── environment.js
+│   ├── projectiles.js
 │   ├── enemy.js
 │   ├── player.js
 │   ├── renderer.js

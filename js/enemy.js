@@ -57,10 +57,13 @@
     },
   };
 
+  let nextEnemyId = 1;
+
   /** Individual elemental enemy with patrol movement, weakness damage logic, and HUD indicators. */
   class Enemy {
     constructor(typeId, x, surfaceY, patrolMinX, patrolMaxX) {
       const def = ENEMY_TYPES[typeId];
+      this.id = nextEnemyId++;
       this.def = def;
       this.typeId = typeId;
       this.name = def.name;
@@ -83,6 +86,7 @@
 
       this.animTime = Math.random() * 6;
       this.hitFlash = 0;
+      this.slowTimer = 0;
       this.knockbackVx = 0;
       this.lastHitAttackId = -1;
     }
@@ -104,6 +108,10 @@
         effectiveness = "resist";
       }
 
+      if (attackerElementId === "ice") {
+        this.slowTimer = 1.8;
+      }
+
       const damage = Math.round(baseDamage * multiplier);
       this.hp = Math.max(0, this.hp - damage);
       this.hitFlash = 1.0;
@@ -123,6 +131,11 @@
       if (this.hitFlash > 0) {
         this.hitFlash = Math.max(0, this.hitFlash - dt * 5);
       }
+      if (this.slowTimer > 0) {
+        this.slowTimer = Math.max(0, this.slowTimer - dt);
+      }
+
+      const activeSpeed = this.slowTimer > 0 ? this.speed * 0.45 : this.speed;
 
       // Patrol + knockback decay
       if (Math.abs(this.knockbackVx) > 4) {
@@ -130,7 +143,7 @@
         this.knockbackVx *= Math.pow(0.03, dt);
       } else {
         this.knockbackVx = 0;
-        this.x += this.facing * this.speed * dt;
+        this.x += this.facing * activeSpeed * dt;
       }
 
       if (this.x <= this.patrolMinX) {
@@ -428,10 +441,21 @@
       });
     }
 
-    update(dt, attackHitbox) {
-      // Resolve player attack hitbox against living enemies
+    _applyHit(enemy, baseDamage, elementId, knockbackDir) {
+      const attackerElem = this.elementMap.get(elementId);
+      const result = enemy.takeDamage(baseDamage, elementId, knockbackDir);
+      if (!result) return;
+
+      this._addDamagePopup(enemy, result, attackerElem ? attackerElem.color : "#ffffff");
+      if (result.defeated) {
+        this.defeatedCount += 1;
+        this._spawnDefeatBurst(enemy);
+      }
+    }
+
+    update(dt, attackHitbox, projectileManager = null) {
+      // 1. Resolve melee slash hitbox against living enemies
       if (attackHitbox && attackHitbox.active) {
-        const attackerElem = this.elementMap.get(attackHitbox.elementId);
         for (const enemy of this.enemies) {
           if (!enemy.alive || enemy.lastHitAttackId === attackHitbox.attackId) continue;
 
@@ -442,13 +466,41 @@
 
           if (overlapX && overlapY) {
             enemy.lastHitAttackId = attackHitbox.attackId;
-            const result = enemy.takeDamage(25, attackHitbox.elementId, attackHitbox.facing);
-            if (result) {
-              this._addDamagePopup(enemy, result, attackerElem ? attackerElem.color : "#ffffff");
-              if (result.defeated) {
-                this.defeatedCount += 1;
-                this._spawnDefeatBurst(enemy);
+            this._applyHit(enemy, 25, attackHitbox.elementId, attackHitbox.facing);
+          }
+        }
+      }
+
+      // 2. Resolve Fire, Ice & Lightning projectile hits against living enemies
+      if (projectileManager) {
+        for (const proj of projectileManager.projectiles) {
+          if (!proj.alive) continue;
+
+          for (const enemy of this.enemies) {
+            if (!enemy.alive || proj.hitEnemyIds.has(enemy.id)) continue;
+
+            const hitX = Math.abs(enemy.x - proj.x) <= enemy.halfWidth + proj.radius;
+            const hitY = Math.abs(enemy.y - proj.y) <= enemy.halfHeight + proj.radius;
+            if (!hitX || !hitY) continue;
+
+            proj.hitEnemyIds.add(enemy.id);
+            this._applyHit(enemy, proj.damage, proj.elementId, proj.facing);
+            projectileManager.spawnImpactBurst(proj.x, proj.y, proj.color, 10);
+
+            // Fireball splash damages nearby enemies
+            if (proj.splashRadius > 0) {
+              for (const other of this.enemies) {
+                if (!other.alive || other.id === enemy.id) continue;
+                const dist = Math.hypot(other.x - proj.x, other.y - proj.y);
+                if (dist <= proj.splashRadius + other.halfWidth) {
+                  this._applyHit(other, Math.round(proj.damage * 0.6), proj.elementId, proj.facing);
+                }
               }
+            }
+
+            if (!proj.pierce) {
+              proj.alive = false;
+              break;
             }
           }
         }

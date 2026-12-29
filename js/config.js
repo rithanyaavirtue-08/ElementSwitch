@@ -19,6 +19,8 @@
       baseGravity: 1350,
       attackDuration: 0.28,
       attackCooldown: 0.34,
+      projectileCooldown: 0.30,
+      specialCooldown: 1.4,
     },
     elements: [
       {

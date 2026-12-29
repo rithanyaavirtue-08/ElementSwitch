@@ -91,7 +91,7 @@
     renderFrame(state) {
       const ctx = this.ctx;
       const cfg = ElementSwitch.CONFIG;
-      const { player, environment, enemyManager, elapsedTime, fps } = state;
+      const { player, environment, enemyManager, projectileManager, elapsedTime, fps } = state;
       const elem = player.currentElement;
 
       // Clear physical backing buffer (covers any letterbox margin)
@@ -118,6 +118,9 @@
       environment.renderArena(ctx, { player, elapsedTime });
       if (enemyManager) {
         enemyManager.render(ctx, this.assets, player.currentElement.id);
+      }
+      if (projectileManager) {
+        projectileManager.render(ctx);
       }
       player.render(ctx, this.assets, environment.platforms);
       environment.renderForegroundEffects(ctx, { elapsedTime });
@@ -190,6 +193,31 @@
 
         slotX += slotW + 6;
       });
+
+      // Attack skills & Special cooldown strip below HUD card
+      const barY = cardY + cardH + 6;
+      const specMax = cfg.player.specialCooldown;
+      const specReady = player.specialCooldownTimer <= 0;
+      const specFill = specReady ? 1 : Math.max(0, 1 - player.specialCooldownTimer / specMax);
+
+      ctx.fillStyle = "rgba(8, 12, 24, 0.72)";
+      ctx.strokeStyle = "rgba(148, 163, 184, 0.25)";
+      ctx.lineWidth = 1;
+      ctx.beginPath();
+      ctx.roundRect(cardX, barY, 276, 22, 6);
+      ctx.fill();
+      ctx.stroke();
+
+      ctx.fillStyle = "#e2e8f0";
+      ctx.font = "600 10.5px ui-monospace, Consolas, monospace";
+      ctx.fillText("[J] Slash   [K] Shot   [L] Special", cardX + 9, barY + 14.5);
+
+      const cdBarX = cardX + 226;
+      const cdBarW = 42;
+      ctx.fillStyle = "rgba(255, 255, 255, 0.12)";
+      ctx.fillRect(cdBarX, barY + 7, cdBarW, 8);
+      ctx.fillStyle = specReady ? elem.color : "#94a3b8";
+      ctx.fillRect(cdBarX, barY + 7, cdBarW * specFill, 8);
 
       // Top-right Wave, Realm, Resolution & FPS readout
       ctx.fillStyle = "rgba(186, 198, 214, 0.88)";

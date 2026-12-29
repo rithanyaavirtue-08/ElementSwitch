@@ -29,7 +29,10 @@
       this.walkCycle = 0;
       this.attackTimer = 0;
       this.attackCooldownTimer = 0;
+      this.projectileCooldownTimer = 0;
+      this.specialCooldownTimer = 0;
       this.attackDuration = cfg.attackDuration;
+      this.attackMode = "slash";
       this.attackId = 0;
 
       this.particles = [];
@@ -58,12 +61,13 @@
       return true;
     }
 
-    /** Trigger an elemental slash attack if off cooldown. */
+    /** Trigger an elemental melee slash attack if off cooldown. */
     triggerAttack() {
       if (this.attackCooldownTimer > 0 || this.attackTimer > 0) {
         return false;
       }
       this.attackId += 1;
+      this.attackMode = "slash";
       this.attackTimer = this.attackDuration;
       this.attackCooldownTimer = ElementSwitch.CONFIG.player.attackCooldown;
       this.state = "attack";
@@ -75,9 +79,43 @@
       return true;
     }
 
+    /** Trigger a ranged elemental projectile shot (Fireball / Frost Lance / Volt Bolt). */
+    triggerProjectile(projectileManager) {
+      if (!projectileManager || this.projectileCooldownTimer > 0) {
+        return false;
+      }
+      this.attackMode = "cast";
+      this.attackTimer = this.attackDuration * 0.72;
+      this.projectileCooldownTimer = ElementSwitch.CONFIG.player.projectileCooldown;
+      this.state = "attack";
+
+      const spawnX = this.x + this.facing * 26;
+      const spawnY = this.y - 4;
+      projectileManager.spawnStandard(this.currentElement.id, spawnX, spawnY, this.facing);
+      this._spawnSlashParticles(spawnX, spawnY);
+      return true;
+    }
+
+    /** Trigger an element-specific heavy/multi-projectile special attack. */
+    triggerSpecial(projectileManager) {
+      if (!projectileManager || this.specialCooldownTimer > 0) {
+        return false;
+      }
+      this.attackMode = "special";
+      this.attackTimer = this.attackDuration;
+      this.specialCooldownTimer = ElementSwitch.CONFIG.player.specialCooldown;
+      this.state = "attack";
+
+      const spawnX = this.x + this.facing * 26;
+      const spawnY = this.y - 6;
+      projectileManager.spawnSpecial(this.currentElement.id, spawnX, spawnY, this.facing);
+      this._spawnBurst(12, spawnX, spawnY);
+      return true;
+    }
+
     /** Return active melee elemental slash hitbox during the strike window. */
     getAttackHitbox() {
-      if (this.attackTimer <= 0) return { active: false };
+      if (this.attackTimer <= 0 || this.attackMode !== "slash") return { active: false };
       const progress = 1 - this.attackTimer / this.attackDuration;
       if (progress < 0.2 || progress > 0.78) return { active: false };
 
@@ -177,7 +215,7 @@
      * @param {ElementSwitch.InputHandler} input
      * @param {Array<{x: number, y: number, width: number, height: number}>} [platforms]
      */
-    update(dt, input, platforms = []) {
+    update(dt, input, platforms = [], projectileManager = null) {
       const cfg = ElementSwitch.CONFIG;
       const elem = this.currentElement;
       this.animTime += dt;
@@ -185,12 +223,22 @@
       if (this.attackCooldownTimer > 0) {
         this.attackCooldownTimer = Math.max(0, this.attackCooldownTimer - dt);
       }
+      if (this.projectileCooldownTimer > 0) {
+        this.projectileCooldownTimer = Math.max(0, this.projectileCooldownTimer - dt);
+      }
+      if (this.specialCooldownTimer > 0) {
+        this.specialCooldownTimer = Math.max(0, this.specialCooldownTimer - dt);
+      }
       if (this.attackTimer > 0) {
         this.attackTimer = Math.max(0, this.attackTimer - dt);
       }
 
-      if (input.wasAnyJustPressed(["KeyJ", "KeyK", "KeyZ", "KeyX", "Enter"])) {
+      if (input.wasAnyJustPressed(["KeyJ", "KeyZ", "Enter"])) {
         this.triggerAttack();
+      } else if (input.wasAnyJustPressed(["KeyK", "KeyX"])) {
+        this.triggerProjectile(projectileManager);
+      } else if (input.wasAnyJustPressed(["KeyL", "KeyC"])) {
+        this.triggerSpecial(projectileManager);
       }
 
       // WASD + Arrow-key horizontal movement
@@ -358,8 +406,8 @@
 
       ctx.restore();
 
-      // 6. Render elemental attack crescent arc in world space
-      if (this.attackTimer > 0) {
+      // 6. Render elemental melee slash crescent only for melee attacks
+      if (this.attackTimer > 0 && this.attackMode === "slash") {
         this._renderAttackSlash(ctx, elem);
       }
     }

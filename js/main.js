@@ -9,6 +9,8 @@
     jump: "ArrowUp",
     drop: "ArrowDown",
     attack: "KeyJ",
+    cast: "KeyK",
+    special: "KeyL",
   };
 
   /** Build HUD element buttons and wire them to the Game instance. */
@@ -136,7 +138,16 @@
     hudButtons = setupElementButtons(buttonContainer, game);
     setupTouchControls(touchContainer, game.input);
     setupFullscreen(appShell, fullscreenBtn);
-    canvas.addEventListener("pointerdown", () => game.player.triggerAttack());
+    canvas.addEventListener("contextmenu", (e) => e.preventDefault());
+    canvas.addEventListener("pointerdown", (e) => {
+      if (e.button === 2) {
+        game.player.triggerProjectile(game.projectileManager);
+      } else if (e.shiftKey) {
+        game.player.triggerSpecial(game.projectileManager);
+      } else {
+        game.player.triggerAttack();
+      }
+    });
     if (realmBtn) {
       realmBtn.addEventListener("click", () => game.cycleRealm());
     }

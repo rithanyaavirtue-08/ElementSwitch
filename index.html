@@ -3,12 +3,13 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
-  <title>ElementSwitch — Phase 6</title>
+  <title>ElementSwitch — Phase 7</title>
   <link rel="stylesheet" href="css/style.css" />
   <script defer src="js/config.js"></script>
   <script defer src="js/assets.js"></script>
   <script defer src="js/input.js"></script>
   <script defer src="js/environment.js"></script>
+  <script defer src="js/projectiles.js"></script>
   <script defer src="js/enemy.js"></script>
   <script defer src="js/player.js"></script>
   <script defer src="js/renderer.js"></script>
@@ -19,7 +20,7 @@
   <div class="app-shell" id="appShell">
     <header class="top-bar">
       <div class="brand">
-        <span class="brand-badge">PHASE 6</span>
+        <span class="brand-badge">PHASE 7</span>
         <h1>ElementSwitch</h1>
       </div>
 
@@ -68,12 +69,16 @@
           <button type="button" class="touch-btn" data-action="jump" aria-label="Jump">▲</button>
           <button type="button" class="touch-btn" data-action="drop" aria-label="Drop">▼</button>
           <button type="button" class="touch-btn" data-action="right" aria-label="Move Right">▶</button>
-          <button type="button" class="touch-btn attack-btn" data-action="attack" aria-label="Attack">⚔</button>
+          <button type="button" class="touch-btn attack-btn" data-action="attack" aria-label="Melee Slash">⚔</button>
+          <button type="button" class="touch-btn attack-btn" data-action="cast" aria-label="Projectile Attack">✦</button>
+          <button type="button" class="touch-btn attack-btn" data-action="special" aria-label="Special Burst">★</button>
         </div>
 
         <div class="controls-hint">
           <span><kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd> / Arrows Move</span>
-          <span><kbd>J</kbd> / Click Attack</span>
+          <span><kbd>J</kbd> Slash</span>
+          <span><kbd>K</kbd> Shot</span>
+          <span><kbd>L</kbd> Special</span>
           <span><kbd>1</kbd>–<kbd>3</kbd> / <kbd>Space</kbd> Switch</span>
           <span><kbd>R</kbd> Realm</span>
           <span><kbd>F</kbd> Fullscreen</span>
