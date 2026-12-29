@@ -24,7 +24,7 @@
       this.halfWidth = 34;
       this.halfHeight = 46;
       this.surfaceY = surfaceY;
-      this.baseY = 235;
+      this.baseY = 260;
       this.x = x;
       this.y = this.baseY;
       this.patrolMinX = 70;

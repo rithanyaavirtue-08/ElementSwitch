@@ -431,17 +431,20 @@
     render(ctx, assets, platforms = []) {
       const elem = this.currentElement;
 
-      // 1. Ambient & burst particles
+      // 1. Ambient & burst particles (batched state + capped array)
+      if (this.particles.length > 80) {
+        this.particles.splice(0, this.particles.length - 80);
+      }
+      ctx.save();
       for (const p of this.particles) {
         const alpha = Math.max(0, p.life / p.maxLife);
-        ctx.save();
         ctx.globalAlpha = alpha * 0.85;
         ctx.fillStyle = p.color;
         ctx.beginPath();
         ctx.arc(p.x, p.y, p.size * alpha, 0, Math.PI * 2);
         ctx.fill();
-        ctx.restore();
       }
+      ctx.restore();
 
       // 2. Dynamic shadow projected onto nearest platform or floor
       const supportY = this._findSupportY(platforms);

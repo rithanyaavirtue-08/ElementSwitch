@@ -11,9 +11,17 @@
 
       this._onKeyDown = this._handleKeyDown.bind(this);
       this._onKeyUp = this._handleKeyUp.bind(this);
+      this._onBlur = this.clear.bind(this);
 
       window.addEventListener("keydown", this._onKeyDown);
       window.addEventListener("keyup", this._onKeyUp);
+      window.addEventListener("blur", this._onBlur);
+    }
+
+    /** Clear all held/edge keys (e.g. on window blur to avoid stuck keys). */
+    clear() {
+      this.heldKeys.clear();
+      this.justPressed.clear();
     }
 
     _handleKeyDown(event) {
@@ -71,6 +79,7 @@
     destroy() {
       window.removeEventListener("keydown", this._onKeyDown);
       window.removeEventListener("keyup", this._onKeyUp);
+      window.removeEventListener("blur", this._onBlur);
     }
   }
 

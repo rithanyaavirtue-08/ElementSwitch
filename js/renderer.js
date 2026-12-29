@@ -37,6 +37,7 @@
       this.shakeTimer = 0;
       this.shakeDuration = 0;
       this.shakeIntensity = 0;
+      this._elementMap = new Map(ElementSwitch.CONFIG.elements.map((e) => [e.id, e]));
 
       this._handleResize = this.resize.bind(this);
 
@@ -482,7 +483,7 @@
     }
 
     _renderBossHudBar(ctx, cfg, boss, elements) {
-      const elemMap = new Map(elements.map((e) => [e.id, e]));
+      const elemMap = this._elementMap;
       const phase = boss.currentPhase;
       const weakElem = elemMap.get(boss.weaknessId);
 

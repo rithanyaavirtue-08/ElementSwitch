@@ -268,16 +268,19 @@
     }
 
     render(ctx) {
+      if (this.particles.length > 100) {
+        this.particles.splice(0, this.particles.length - 100);
+      }
+      ctx.save();
       for (const p of this.particles) {
         const alpha = Math.max(0, p.life / p.maxLife);
-        ctx.save();
         ctx.globalAlpha = alpha * 0.85;
         ctx.fillStyle = p.color;
         ctx.beginPath();
         ctx.arc(p.x, p.y, p.size * alpha, 0, Math.PI * 2);
         ctx.fill();
-        ctx.restore();
       }
+      ctx.restore();
 
       for (const proj of this.projectiles) {
         proj.render(ctx);

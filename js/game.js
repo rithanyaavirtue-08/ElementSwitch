@@ -31,6 +31,7 @@
       this.inMenu = true;
       this.hasActiveRun = false;
       this._playedEndSound = false;
+      this._lastHudKey = "";
       this.running = false;
       this.lastTime = 0;
       this.elapsedTime = 0;
@@ -174,34 +175,57 @@
       this._beginLevel(3, false);
     }
 
-    _notifyHudUpdate() {
-      if (typeof this.onHudUpdate === "function") {
-        const defeatReason = !this.player.alive
-          ? "health"
-          : this.enemyManager.timedOut
-          ? "timer"
-          : null;
+    _notifyHudUpdate(force = false) {
+      if (typeof this.onHudUpdate !== "function") return;
+      const defeatReason = !this.player.alive
+        ? "health"
+        : this.enemyManager.timedOut
+        ? "timer"
+        : null;
+      const secs = Math.ceil(this.enemyManager.challengeTimeLeft);
+      const isEnded = this.isRunEnded();
 
-        this.onHudUpdate({
-          hp: this.player.hp,
-          maxHp: this.player.maxHp,
-          score: this.enemyManager.score,
-          bestScore: this.enemyManager.bestScore,
-          defeated: this.enemyManager.defeatedCount,
-          wave: this.enemyManager.wave,
-          timeLeft: this.enemyManager.challengeTimeLeft,
-          victoryLevel: this.enemyManager.victoryLevel,
-          isEnded: this.isRunEnded(),
-          defeatReason,
-          inMenu: this.inMenu,
-          hasActiveRun: this.hasActiveRun,
-          level2Unlocked: this.enemyManager.level2Unlocked,
-          level3Unlocked: this.enemyManager.level3Unlocked,
-          soundEnabled: this.sound.enabled,
-          musicEnabled: this.sound.musicEnabled,
-          soundVolume: this.sound.volume,
-        });
-      }
+      const key = [
+        this.player.hp,
+        this.enemyManager.score,
+        this.enemyManager.bestScore,
+        this.enemyManager.defeatedCount,
+        this.enemyManager.wave,
+        secs,
+        this.enemyManager.victoryLevel,
+        isEnded,
+        defeatReason,
+        this.inMenu,
+        this.hasActiveRun,
+        this.enemyManager.level2Unlocked,
+        this.enemyManager.level3Unlocked,
+        this.sound.enabled,
+        this.sound.musicEnabled,
+        Math.round(this.sound.volume * 100),
+      ].join("|");
+
+      if (!force && key === this._lastHudKey) return;
+      this._lastHudKey = key;
+
+      this.onHudUpdate({
+        hp: this.player.hp,
+        maxHp: this.player.maxHp,
+        score: this.enemyManager.score,
+        bestScore: this.enemyManager.bestScore,
+        defeated: this.enemyManager.defeatedCount,
+        wave: this.enemyManager.wave,
+        timeLeft: this.enemyManager.challengeTimeLeft,
+        victoryLevel: this.enemyManager.victoryLevel,
+        isEnded,
+        defeatReason,
+        inMenu: this.inMenu,
+        hasActiveRun: this.hasActiveRun,
+        level2Unlocked: this.enemyManager.level2Unlocked,
+        level3Unlocked: this.enemyManager.level3Unlocked,
+        soundEnabled: this.sound.enabled,
+        musicEnabled: this.sound.musicEnabled,
+        soundVolume: this.sound.volume,
+      });
     }
 
     _notifyElementChange() {
