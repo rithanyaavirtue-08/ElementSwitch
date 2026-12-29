@@ -150,6 +150,7 @@
     const lvl2Btn = document.getElementById("level2NavBtn");
     const lvl3Btn = document.getElementById("level3NavBtn");
     const soundToggleBtn = document.getElementById("soundToggleBtn");
+    const musicToggleBtn = document.getElementById("musicToggleBtn");
 
     // Main Menu elements
     const menuOverlay = document.getElementById("mainMenuOverlay");
@@ -160,6 +161,7 @@
     const levelStatus2 = document.getElementById("levelStatus2");
     const levelStatus3 = document.getElementById("levelStatus3");
     const settingSoundBtn = document.getElementById("settingSoundBtn");
+    const settingMusicBtn = document.getElementById("settingMusicBtn");
     const settingVolVal = document.getElementById("settingVolumeVal");
     const settingVolSlider = document.getElementById("settingVolumeSlider");
 
@@ -191,10 +193,12 @@
       lvl3Btn.textContent = stats.level3Unlocked ? "👑 Boss Lvl 3" : "🔒 Boss";
     }
 
-    // Sound state sync
+    // Sound & Music state sync
     const pct = Math.round((stats.soundVolume ?? 0.45) * 100);
     if (soundToggleBtn) soundToggleBtn.textContent = stats.soundEnabled ? "🔊" : "🔇";
+    if (musicToggleBtn) musicToggleBtn.textContent = stats.musicEnabled && stats.soundEnabled ? "🎵" : "🔕";
     if (settingSoundBtn) settingSoundBtn.textContent = stats.soundEnabled ? "🔊 Enabled" : "🔇 Muted";
+    if (settingMusicBtn) settingMusicBtn.textContent = stats.musicEnabled ? "🎵 Enabled" : "🔕 Off";
     if (settingVolVal) settingVolVal.textContent = `${pct}%`;
     if (settingVolSlider && document.activeElement !== settingVolSlider) {
       settingVolSlider.value = String(pct);
@@ -310,13 +314,23 @@
     });
 
     const toggleSound = () => {
+      game.sound.unlock();
       game.sound.setEnabled(!game.sound.enabled);
+      if (game.sound.enabled) game.sound.playClick();
+      game._notifyHudUpdate();
+    };
+
+    const toggleMusic = () => {
+      game.sound.unlock();
+      game.sound.setMusicEnabled(!game.sound.musicEnabled);
       if (game.sound.enabled) game.sound.playClick();
       game._notifyHudUpdate();
     };
 
     document.getElementById("soundToggleBtn")?.addEventListener("click", toggleSound);
     document.getElementById("settingSoundBtn")?.addEventListener("click", toggleSound);
+    document.getElementById("musicToggleBtn")?.addEventListener("click", toggleMusic);
+    document.getElementById("settingMusicBtn")?.addEventListener("click", toggleMusic);
     document.getElementById("settingVolumeSlider")?.addEventListener("input", (e) => {
       game.sound.setVolume(Number(e.target.value) / 100);
       game._notifyHudUpdate();
@@ -365,6 +379,10 @@
     setupFullscreen(appShell, fullscreenBtn);
     wireMenuControls(game);
 
+    const unlockAudio = () => game.sound.unlock();
+    window.addEventListener("pointerdown", unlockAudio, { once: true });
+    window.addEventListener("keydown", unlockAudio, { once: true });
+
     canvas.addEventListener("contextmenu", (e) => e.preventDefault());
     canvas.addEventListener("pointerdown", (e) => {
       if (game.inMenu) return;
@@ -378,7 +396,7 @@
         }
       } else if (e.shiftKey) {
         if (game.player.triggerSpecial(game.projectileManager)) {
-          game.sound.playProjectile(game.player.currentElement.id);
+          game.sound.playSpecial(game.player.currentElement.id);
         }
       } else if (game.player.triggerAttack()) {
         game.sound.playSlash();

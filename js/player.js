@@ -453,9 +453,9 @@
       ctx.fill();
       ctx.restore();
 
-      // 3. Switch shockwave ring
+      // 3. Double-ring elemental switch shockwave
       if (this.switchFlash > 0) {
-        const ringRadius = 26 + (1 - this.switchFlash) * 38;
+        const ringRadius = 26 + (1 - this.switchFlash) * 44;
         ctx.save();
         ctx.strokeStyle = elem.color;
         ctx.globalAlpha = this.switchFlash * 0.85;
@@ -463,7 +463,19 @@
         ctx.beginPath();
         ctx.arc(this.x, this.y, ringRadius, 0, Math.PI * 2);
         ctx.stroke();
+
+        ctx.strokeStyle = "#ffffff";
+        ctx.globalAlpha = this.switchFlash * 0.55;
+        ctx.lineWidth = 1.5;
+        ctx.beginPath();
+        ctx.arc(this.x, this.y, ringRadius * 0.68, 0, Math.PI * 2);
+        ctx.stroke();
         ctx.restore();
+      }
+
+      // 3b. Active elemental ambient aura (embers / ice crystals / lightning arcs)
+      if (this.alive) {
+        this._renderElementalAura(ctx, elem);
       }
 
       // 4. Compute animation pose offsets
@@ -490,6 +502,49 @@
       if (this.attackTimer > 0 && this.attackMode === "slash") {
         this._renderAttackSlash(ctx, elem);
       }
+    }
+
+    _renderElementalAura(ctx, elem) {
+      ctx.save();
+      if (elem.id === "fire") {
+        const pulse = 0.25 + 0.12 * Math.sin(this.animTime * 8);
+        const aura = ctx.createRadialGradient(this.x, this.y, 4, this.x, this.y, 38);
+        aura.addColorStop(0, `rgba(255, 109, 0, ${pulse})`);
+        aura.addColorStop(1, "rgba(255, 109, 0, 0)");
+        ctx.fillStyle = aura;
+        ctx.beginPath();
+        ctx.arc(this.x, this.y, 38, 0, Math.PI * 2);
+        ctx.fill();
+      } else if (elem.id === "ice") {
+        ctx.strokeStyle = "rgba(186, 230, 253, 0.55)";
+        ctx.lineWidth = 1.5;
+        for (let i = 0; i < 3; i += 1) {
+          const ang = this.animTime * 2.2 + (i * Math.PI * 2) / 3;
+          const ox = this.x + Math.cos(ang) * 28;
+          const oy = this.y + Math.sin(ang) * 20;
+          ctx.beginPath();
+          ctx.moveTo(ox, oy - 4);
+          ctx.lineTo(ox + 4, oy);
+          ctx.lineTo(ox, oy + 4);
+          ctx.lineTo(ox - 4, oy);
+          ctx.closePath();
+          ctx.stroke();
+        }
+      } else {
+        ctx.strokeStyle = "rgba(250, 204, 21, 0.72)";
+        ctx.lineWidth = 1.6;
+        const a1 = this.animTime * 11;
+        const sx = this.x + Math.cos(a1) * 24;
+        const sy = this.y + Math.sin(a1) * 26;
+        const ex = this.x + Math.cos(a1 + 1.8) * 26;
+        const ey = this.y + Math.sin(a1 + 1.8) * 24;
+        ctx.beginPath();
+        ctx.moveTo(sx, sy);
+        ctx.lineTo((sx + ex) / 2 + Math.sin(this.animTime * 35) * 6, (sy + ey) / 2 - 5);
+        ctx.lineTo(ex, ey);
+        ctx.stroke();
+      }
+      ctx.restore();
     }
 
     _computePose() {

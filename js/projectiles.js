@@ -112,47 +112,50 @@
       ctx.shadowBlur = this.isSpecial ? 22 : 14;
 
       if (this.elementId === "fire") {
-        // Blazing fireball with flame tail
+        // Blazing fireball with flickering corona
+        const flicker = 1 + 0.14 * Math.sin(this.age * 36);
         ctx.fillStyle = this.color;
         ctx.beginPath();
-        ctx.moveTo(-this.radius * 1.9, 0);
-        ctx.quadraticCurveTo(-this.radius * 0.4, -this.radius, this.radius, 0);
-        ctx.quadraticCurveTo(-this.radius * 0.4, this.radius, -this.radius * 1.9, 0);
+        ctx.moveTo(-this.radius * 2.1 * flicker, 0);
+        ctx.quadraticCurveTo(-this.radius * 0.4, -this.radius * flicker, this.radius, 0);
+        ctx.quadraticCurveTo(-this.radius * 0.4, this.radius * flicker, -this.radius * 2.1 * flicker, 0);
         ctx.fill();
 
         ctx.fillStyle = this.coreColor;
         ctx.beginPath();
-        ctx.arc(2, 0, this.radius * 0.52, 0, Math.PI * 2);
+        ctx.arc(2, 0, this.radius * 0.54, 0, Math.PI * 2);
         ctx.fill();
       } else if (this.elementId === "ice") {
-        // Sharp crystalline frost lance
+        // Sharp crystalline frost lance + orbiting shimmer
         ctx.fillStyle = this.color;
         ctx.beginPath();
-        ctx.moveTo(this.radius * 1.6, 0);
+        ctx.moveTo(this.radius * 1.65, 0);
         ctx.lineTo(-this.radius * 0.5, -this.radius * 0.65);
-        ctx.lineTo(-this.radius * 1.5, 0);
+        ctx.lineTo(-this.radius * 1.55, 0);
         ctx.lineTo(-this.radius * 0.5, this.radius * 0.65);
         ctx.closePath();
         ctx.fill();
 
         ctx.fillStyle = this.coreColor;
         ctx.beginPath();
-        ctx.moveTo(this.radius * 1.2, 0);
+        ctx.moveTo(this.radius * 1.25, 0);
         ctx.lineTo(-this.radius * 0.3, -this.radius * 0.25);
-        ctx.lineTo(-this.radius * 0.8, 0);
+        ctx.lineTo(-this.radius * 0.85, 0);
         ctx.lineTo(-this.radius * 0.3, this.radius * 0.25);
         ctx.closePath();
         ctx.fill();
       } else {
-        // Jagged crackling lightning bolt spear
+        // Dynamic crackling lightning bolt spear
+        const j1 = Math.sin(this.age * 55) * 4;
+        const j2 = Math.cos(this.age * 62) * 4;
         ctx.strokeStyle = this.color;
         ctx.lineWidth = this.isSpecial ? 5 : 3.5;
         ctx.lineJoin = "round";
         ctx.beginPath();
-        ctx.moveTo(-this.radius * 2.2, 0);
-        ctx.lineTo(-this.radius * 0.9, -6);
-        ctx.lineTo(-this.radius * 0.1, 5);
-        ctx.lineTo(this.radius * 0.9, -4);
+        ctx.moveTo(-this.radius * 2.3, 0);
+        ctx.lineTo(-this.radius * 0.9, -5 + j1);
+        ctx.lineTo(-this.radius * 0.1, 5 + j2);
+        ctx.lineTo(this.radius * 0.9, -4 - j1);
         ctx.lineTo(this.radius * 1.9, 0);
         ctx.stroke();
 

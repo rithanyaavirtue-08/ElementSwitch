@@ -242,6 +242,9 @@
         this.attackVx = this.facing * 390;
         this.attackTimer = 0.72;
         this.aiState = "attack";
+        if (typeof onBossEvent === "function") {
+          onBossEvent({ type: "charge", boss: this });
+        }
       }
     }
 
@@ -298,6 +301,20 @@
       ctx.arc(0, 0, 48, 0, Math.PI * 2);
       ctx.stroke();
       ctx.restore();
+
+      // Titan Charge afterimage trail during attack
+      if (this.aiState === "attack") {
+        ctx.save();
+        ctx.globalAlpha = 0.35;
+        ctx.fillStyle = phase.color;
+        ctx.beginPath();
+        ctx.arc(this.x - this.facing * 26, this.y, 26, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.beginPath();
+        ctx.arc(this.x - this.facing * 48, this.y, 18, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.restore();
+      }
 
       // Boss Archon Body
       ctx.save();

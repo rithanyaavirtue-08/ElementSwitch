@@ -198,6 +198,7 @@
           level2Unlocked: this.enemyManager.level2Unlocked,
           level3Unlocked: this.enemyManager.level3Unlocked,
           soundEnabled: this.sound.enabled,
+          musicEnabled: this.sound.musicEnabled,
           soundVolume: this.sound.volume,
         });
       }
@@ -240,6 +241,14 @@
     }
 
     _update(dt) {
+      const bgmMode = this.inMenu
+        ? "menu"
+        : this.enemyManager.isBossLevel
+        ? "boss"
+        : "battle";
+      this.sound.setBgmMode(bgmMode);
+      this.sound.updateMusic(dt);
+
       if (this.input.wasAnyJustPressed(["Escape"])) {
         if (this.inMenu && this.hasActiveRun) {
           this.playFromMenu();
@@ -318,7 +327,7 @@
         }
       } else if (this.input.wasAnyJustPressed(["KeyL", "KeyC"])) {
         if (this.player.specialCooldownTimer <= 0 && this.player.attackTimer <= 0) {
-          this.sound.playProjectile(this.player.currentElement.id);
+          this.sound.playSpecial(this.player.currentElement.id);
         }
       }
 
@@ -350,6 +359,11 @@
           if (evt.playerDamaged) {
             this.sound.playHurt();
             this.renderer.triggerShake(7, 0.2);
+          } else if (evt.bossAttack) {
+            this.sound.playBossAttack(evt.bossAttack);
+            if (evt.bossAttack === "nova" || evt.bossAttack === "bossShift") {
+              this.renderer.triggerShake(5, 0.18);
+            }
           } else if (evt.effectiveness) {
             this.sound.playHit(evt.effectiveness);
             if (evt.effectiveness === "weak") {

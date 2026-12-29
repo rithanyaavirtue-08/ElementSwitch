@@ -91,6 +91,11 @@ An HTML5 Canvas elemental action/switching game built phase by phase.
 - Enforced **completion-based level unlocking** (`Level 1` → `Level 2` → `Level 3 Boss`) with persistent `localStorage` unlocks and a **Reset Progress** option.
 - Added [js/audio.js](js/audio.js) (`SoundManager`) using the Web Audio API for elemental switches, attacks, hits, victory, and defeat sound effects with Mute & Volume controls.
 
+## Phase 19: Sound & Visual Effects
+- Added adaptive **procedural background music** (Menu, Battle, and Boss Battle themes) alongside dedicated Special Attack (`playSpecial`) and Boss Attack (`playBossAttack`) sound effects in [js/audio.js](js/audio.js), plus independent **Sound** (`🔊`/`🔇`) and **Music** (`🎵`/`🔕`) ON/OFF controls in the top bar and Settings.
+- Improved **elemental animations & VFX** in [js/player.js](js/player.js) and [js/projectiles.js](js/projectiles.js) (double-ring element switch flash, Fire embers, orbiting Ice diamonds, crackling Lightning arcs, and flickering projectile trails).
+- Added **enemy damage & Boss attack VFX** in [js/enemy.js](js/enemy.js) and [js/boss.js](js/boss.js) (expanding elemental impact rings, directional hit-sparks, frost-chill ground rings, and Titan Charge afterimage trails).
+
 ## Project Structure
 ```text
 ElementSwitch/

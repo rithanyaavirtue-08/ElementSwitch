@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
-  <title>ElementSwitch — Phase 18 (Main Menu &amp; Level Select)</title>
+  <title>ElementSwitch — Phase 19 (Sound &amp; Visual Effects)</title>
   <link rel="stylesheet" href="css/style.css" />
   <script defer src="js/config.js"></script>
   <script defer src="js/assets.js"></script>
@@ -23,7 +23,7 @@
   <div class="app-shell" id="appShell">
     <header class="top-bar">
       <div class="brand">
-        <span class="brand-badge">PHASE 18</span>
+        <span class="brand-badge">PHASE 19</span>
         <h1>ElementSwitch</h1>
       </div>
 
@@ -72,6 +72,15 @@
           aria-label="Toggle Sound Effects"
         >
           🔊
+        </button>
+        <button
+          type="button"
+          class="icon-btn"
+          id="musicToggleBtn"
+          title="Toggle Background Music"
+          aria-label="Toggle Background Music"
+        >
+          🎵
         </button>
         <span class="viewport-badge" id="viewportBadge" title="Logical Canvas Resolution & Scale">
           960×540
@@ -203,6 +212,10 @@
               <div class="setting-row">
                 <span>Sound Effects</span>
                 <button type="button" class="menu-btn compact" id="settingSoundBtn">🔊 Enabled</button>
+              </div>
+              <div class="setting-row">
+                <span>Background Music</span>
+                <button type="button" class="menu-btn compact" id="settingMusicBtn">🎵 Enabled</button>
               </div>
               <div class="setting-row">
                 <label for="settingVolumeSlider">Volume (<span id="settingVolumeVal">45%</span>)</label>

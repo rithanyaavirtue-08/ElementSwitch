@@ -278,6 +278,18 @@
       }
       ctx.restore();
 
+      // Chilled frost shimmer ring when slowed by Ice
+      if (this.slowTimer > 0) {
+        ctx.save();
+        ctx.strokeStyle = "#7dd3fc";
+        ctx.globalAlpha = 0.65;
+        ctx.lineWidth = 2;
+        ctx.beginPath();
+        ctx.ellipse(this.x, this.surfaceY + 1, this.halfWidth + 4, 7, 0, 0, Math.PI * 2);
+        ctx.stroke();
+        ctx.restore();
+      }
+
       // Elemental Barrier Ring in Level 2+ when player has not switched to the weakness element
       if (this.requireWeakness && activePlayerElementId !== this.weaknessId) {
         const weakElem = elementMap.get(this.weaknessId);
@@ -507,6 +519,7 @@
       this.elementMap = ELEMENT_BY_ID();
       this.enemies = [];
       this.enemyProjectiles = [];
+      this.impactRings = [];
       this.popups = [];
       this.particles = [];
       this.wave = 1;
@@ -770,7 +783,35 @@
       this.popups = [];
       this.particles = [];
       this.enemyProjectiles = [];
+      this.impactRings = [];
       this.spawnWave();
+    }
+
+    _spawnHitVfx(target, color, isWeak) {
+      const count = isWeak ? 12 : 6;
+      for (let i = 0; i < count; i += 1) {
+        const angle = (Math.PI * 2 * i) / count + Math.random() * 0.4;
+        const speed = (isWeak ? 110 : 65) + Math.random() * 110;
+        this.particles.push({
+          x: target.x,
+          y: target.y,
+          vx: Math.cos(angle) * speed,
+          vy: Math.sin(angle) * speed,
+          life: 0.32,
+          maxLife: 0.32,
+          size: isWeak ? 4 : 2.6,
+          color,
+        });
+      }
+      this.impactRings.push({
+        x: target.x,
+        y: target.y,
+        radius: 10,
+        maxRadius: isWeak ? 54 : 34,
+        life: 0.24,
+        maxLife: 0.24,
+        color,
+      });
     }
 
     _applyHit(enemy, baseDamage, elementId, knockbackDir, onCombatEvent) {
@@ -782,6 +823,13 @@
       if (result.effectiveness === "weak") {
         this.addScore(ch.weakHitBonus);
       }
+
+      const vfxColor = result.effectiveness === "blocked"
+        ? "#94a3b8"
+        : attackerElem
+        ? attackerElem.color
+        : "#ffffff";
+      this._spawnHitVfx(enemy, vfxColor, result.effectiveness === "weak");
 
       this._addDamagePopup(enemy, result, attackerElem ? attackerElem.color : "#ffffff");
       if (typeof onCombatEvent === "function") {
@@ -801,10 +849,20 @@
       if (evt.type === "bossShift") {
         this.levelBannerText = `BOSS SHIFTED: ${evt.phase.title}!`;
         this.levelBannerTimer = 1.4;
+        this._spawnHitVfx(boss, color, true);
         if (typeof onCombatEvent === "function") {
-          onCombatEvent({ effectiveness: "weak" });
+          onCombatEvent({ bossAttack: "bossShift" });
+        }
+      } else if (evt.type === "charge") {
+        this._spawnHitVfx(boss, color, true);
+        if (typeof onCombatEvent === "function") {
+          onCombatEvent({ bossAttack: "charge" });
         }
       } else if (evt.type === "barrage" && player) {
+        this._spawnHitVfx(boss, color, false);
+        if (typeof onCombatEvent === "function") {
+          onCombatEvent({ bossAttack: "barrage" });
+        }
         const baseAngle = Math.atan2(player.y - boss.y, player.x - boss.x);
         for (const offset of [-0.28, -0.09, 0.09, 0.28]) {
           const ang = baseAngle + offset;
@@ -820,6 +878,9 @@
           });
         }
       } else if (evt.type === "skyDrop") {
+        if (typeof onCombatEvent === "function") {
+          onCombatEvent({ bossAttack: "skyDrop" });
+        }
         this.enemyProjectiles.push({
           x: evt.x,
           y: 12,
@@ -831,6 +892,10 @@
           alive: true,
         });
       } else if (evt.type === "nova") {
+        this._spawnHitVfx(boss, color, true);
+        if (typeof onCombatEvent === "function") {
+          onCombatEvent({ bossAttack: "nova" });
+        }
         for (let i = 0; i < 6; i += 1) {
           const ang = (Math.PI * 2 * i) / 6;
           this.enemyProjectiles.push({
@@ -1022,11 +1087,30 @@
         pt.life -= dt;
         if (pt.life <= 0) this.particles.splice(i, 1);
       }
+
+      for (let i = this.impactRings.length - 1; i >= 0; i -= 1) {
+        const r = this.impactRings[i];
+        r.life -= dt;
+        if (r.life <= 0) this.impactRings.splice(i, 1);
+      }
     }
 
     render(ctx, assets, activePlayerElementId) {
       for (const enemy of this.enemies) {
         enemy.render(ctx, assets, activePlayerElementId, this.elementMap);
+      }
+
+      for (const r of this.impactRings) {
+        const progress = 1 - r.life / r.maxLife;
+        const radius = r.radius + (r.maxRadius - r.radius) * progress;
+        ctx.save();
+        ctx.strokeStyle = r.color;
+        ctx.globalAlpha = Math.max(0, 1 - progress) * 0.85;
+        ctx.lineWidth = 3;
+        ctx.beginPath();
+        ctx.arc(r.x, r.y, radius, 0, Math.PI * 2);
+        ctx.stroke();
+        ctx.restore();
       }
 
       for (const ep of this.enemyProjectiles) {
