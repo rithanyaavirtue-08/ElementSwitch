@@ -3,7 +3,7 @@
 
   const ElementSwitch = (global.ElementSwitch = global.ElementSwitch || {});
 
-  /** Tracks active keyboard state and single-frame edge presses. */
+  /** Tracks keyboard and virtual/touch button state plus single-frame edge presses. */
   class InputHandler {
     constructor() {
       this.heldKeys = new Set();
@@ -21,14 +21,27 @@
       if (["Space", "ArrowUp", "ArrowDown", "ArrowLeft", "ArrowRight"].includes(code)) {
         event.preventDefault();
       }
-      if (!this.heldKeys.has(code)) {
-        this.justPressed.add(code);
-      }
-      this.heldKeys.add(code);
+      this.setVirtualKey(code, true);
     }
 
     _handleKeyUp(event) {
-      this.heldKeys.delete(event.code);
+      this.setVirtualKey(event.code, false);
+    }
+
+    /**
+     * Programmatically set a key state (used by keyboard events and touch controls).
+     * @param {string} code
+     * @param {boolean} isDown
+     */
+    setVirtualKey(code, isDown) {
+      if (isDown) {
+        if (!this.heldKeys.has(code)) {
+          this.justPressed.add(code);
+        }
+        this.heldKeys.add(code);
+      } else {
+        this.heldKeys.delete(code);
+      }
     }
 
     /**

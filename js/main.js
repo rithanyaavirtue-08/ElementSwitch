@@ -3,9 +3,15 @@
 
   const ElementSwitch = (global.ElementSwitch = global.ElementSwitch || {});
 
+  const TOUCH_KEY_MAP = {
+    left: "ArrowLeft",
+    right: "ArrowRight",
+    jump: "ArrowUp",
+  };
+
   /** Build HUD element buttons and wire them to the Game instance. */
   function setupElementButtons(container, game) {
-    const buttons = ElementSwitch.CONFIG.elements.map((elem, index) => {
+    return ElementSwitch.CONFIG.elements.map((elem, index) => {
       const btn = document.createElement("button");
       btn.type = "button";
       btn.className = "element-btn";
@@ -30,8 +36,50 @@
       container.appendChild(btn);
       return btn;
     });
+  }
 
-    return buttons;
+  /** Bind on-screen touch movement buttons to InputHandler virtual keys. */
+  function setupTouchControls(container, input) {
+    if (!container) return;
+    const buttons = container.querySelectorAll("[data-action]");
+    buttons.forEach((btn) => {
+      const code = TOUCH_KEY_MAP[btn.dataset.action];
+      if (!code) return;
+
+      const press = (e) => {
+        e.preventDefault();
+        input.setVirtualKey(code, true);
+      };
+      const release = (e) => {
+        e.preventDefault();
+        input.setVirtualKey(code, false);
+      };
+
+      btn.addEventListener("pointerdown", press);
+      btn.addEventListener("pointerup", release);
+      btn.addEventListener("pointercancel", release);
+      btn.addEventListener("pointerleave", release);
+    });
+  }
+
+  /** Wire fullscreen toggle button and [F] keyboard shortcut. */
+  function setupFullscreen(shell, button) {
+    if (!shell || !button) return;
+
+    const toggle = () => {
+      if (!document.fullscreenElement) {
+        shell.requestFullscreen?.().catch(() => undefined);
+      } else {
+        document.exitFullscreen?.().catch(() => undefined);
+      }
+    };
+
+    button.addEventListener("click", toggle);
+    window.addEventListener("keydown", (event) => {
+      if (event.code === "KeyF" && !event.repeat) {
+        toggle();
+      }
+    });
   }
 
   /** Synchronize HUD badge and buttons whenever the active element changes. */
@@ -49,20 +97,34 @@
     });
   }
 
+  /** Update top-bar canvas resolution & DPR badge on resize. */
+  function updateViewportBadge(metrics) {
+    const badge = document.getElementById("viewportBadge");
+    if (!badge) return;
+    badge.textContent = `${metrics.displayWidth}×${metrics.displayHeight} @${metrics.dpr}x`;
+  }
+
   async function bootstrap() {
+    const appShell = document.getElementById("appShell");
     const canvas = document.getElementById("gameCanvas");
     const loadingOverlay = document.getElementById("loadingOverlay");
     const buttonContainer = document.getElementById("elementButtons");
+    const touchContainer = document.getElementById("touchControls");
+    const fullscreenBtn = document.getElementById("fullscreenBtn");
 
     const assets = new ElementSwitch.AssetLoader();
     await assets.loadAll();
 
     let hudButtons = [];
-    const game = new ElementSwitch.Game(canvas, assets, (elem, idx) => {
-      updateHud(elem, idx, hudButtons);
+    const game = new ElementSwitch.Game(canvas, assets, {
+      onElementChange: (elem, idx) => updateHud(elem, idx, hudButtons),
+      onViewportChange: updateViewportBadge,
     });
 
     hudButtons = setupElementButtons(buttonContainer, game);
+    setupTouchControls(touchContainer, game.input);
+    setupFullscreen(appShell, fullscreenBtn);
+
     if (loadingOverlay) {
       loadingOverlay.classList.add("hidden");
     }
