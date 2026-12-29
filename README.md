@@ -81,6 +81,11 @@ An HTML5 Canvas elemental action/switching game built phase by phase.
 - Implemented **4 Boss attack patterns & specials**: **Elemental Fan Barrage**, **Sky Drop Warning Beams**, **Titan Charge**, and **Phase-Shift Radial Nova**.
 - Added a dedicated bottom-center **Boss Health & Changing Weakness HUD Bar** in [js/renderer.js](js/renderer.js), overhead weakness badges, and a **Boss Defeated Victory Screen** with Replay Boss & New Run controls.
 
+## Phase 17: Win & Loss System
+- Unified **victory conditions across all 3 levels** (Level 1 Training, Level 2 Element Challenges, and Level 3 Elemental Archon Boss) in [js/enemy.js](js/enemy.js) and [js/game.js](js/game.js).
+- Added explicit **game-over conditions** for both **Player Health (`0 HP`)** and **Countdown Timer (`0:00`)**.
+- Built unified interactive **Victory & Defeat screens** ([index.html](index.html), [css/style.css](css/style.css), [js/main.js](js/main.js)) displaying outcome reason, Final Score, Defeated Enemies, Best Score, **Retry Level**, and **Next Level** / **Back to Level 1** buttons.
+
 ## Project Structure
 ```text
 ElementSwitch/

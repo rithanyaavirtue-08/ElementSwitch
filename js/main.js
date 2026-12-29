@@ -109,7 +109,31 @@
     }
   }
 
-  /** Update top-bar score, defeated count, HP, timer, unlock state, and victory modal. */
+  const VICTORY_COPY = {
+    1: {
+      badge: "🔓 LEVEL 2 UNLOCKED!",
+      title: "LEVEL 1 VICTORY!",
+      subtitle: "Elemental Training Complete",
+      retry: "↻ Retry Level 1",
+      next: "▶ Next Level (Lvl 2)",
+    },
+    2: {
+      badge: "👑 BOSS LEVEL 3 UNLOCKED!",
+      title: "LEVEL 2 VICTORY!",
+      subtitle: "Element Challenges Conquered",
+      retry: "↻ Retry Level 2",
+      next: "▶ Next Level (Boss Lvl 3)",
+    },
+    3: {
+      badge: "🏆 ARCHON VANQUISHED!",
+      title: "LEVEL 3 VICTORY!",
+      subtitle: "You defeated the Elemental Archon!",
+      retry: "↻ Replay Boss (Lvl 3)",
+      next: "▶ Play Again (Lvl 1)",
+    },
+  };
+
+  /** Update top-bar stats, unlock state, and unified Victory/Defeat modal. */
   function updateDomStats(stats) {
     const hpEl = document.getElementById("hudHpStat");
     const scoreEl = document.getElementById("hudScoreStat");
@@ -117,10 +141,11 @@
     const timerEl = document.getElementById("hudTimerStat");
     const lvl2Btn = document.getElementById("level2NavBtn");
     const lvl3Btn = document.getElementById("level3NavBtn");
-    const victoryOverlay = document.getElementById("victoryOverlay");
+    const overlay = document.getElementById("victoryOverlay");
+    const card = document.getElementById("victoryCard");
     const unlockBadge = document.getElementById("victoryUnlockBadge");
-    const victoryTitle = document.getElementById("victoryTitle");
-    const victorySubtitle = document.getElementById("victorySubtitle");
+    const titleEl = document.getElementById("victoryTitle");
+    const subtitleEl = document.getElementById("victorySubtitle");
     const replayBtn = document.getElementById("replayBtn");
     const nextLevelBtn = document.getElementById("nextLevelBtn");
 
@@ -147,13 +172,18 @@
       lvl3Btn.textContent = stats.level3Unlocked ? "👑 Boss Lvl 3" : "🔒 Boss";
       lvl3Btn.title = stats.level3Unlocked
         ? "Jump to Level 3 Boss Battle"
-        : "Reach Level 3 to unlock Boss Battle";
+        : "Complete Level 2 to unlock Boss Battle";
     }
 
-    const showVictory = Boolean(stats.level1Victory || stats.bossVictory);
-    if (victoryOverlay) {
-      victoryOverlay.classList.toggle("hidden", !showVictory);
-      if (showVictory) {
+    const showVictory = stats.victoryLevel > 0;
+    const showDefeat = !showVictory && Boolean(stats.isEnded);
+    const showModal = showVictory || showDefeat;
+
+    if (overlay) {
+      overlay.classList.toggle("hidden", !showModal);
+      if (card) card.classList.toggle("defeat", showDefeat);
+
+      if (showModal) {
         const vScore = document.getElementById("victoryScore");
         const vKo = document.getElementById("victoryDefeated");
         const vBest = document.getElementById("victoryBestScore");
@@ -161,18 +191,20 @@
         if (vKo) vKo.textContent = String(stats.defeated);
         if (vBest) vBest.textContent = String(stats.bestScore);
 
-        if (stats.bossVictory) {
-          if (unlockBadge) unlockBadge.textContent = "👑 ARCHON VANQUISHED!";
-          if (victoryTitle) victoryTitle.textContent = "BOSS DEFEATED!";
-          if (victorySubtitle) victorySubtitle.textContent = "You mastered Fire, Ice & Lightning!";
-          if (replayBtn) replayBtn.textContent = "↻ Replay Boss (Lvl 3)";
-          if (nextLevelBtn) nextLevelBtn.textContent = "▶ New Run (Lvl 1)";
+        if (showVictory) {
+          const copy = VICTORY_COPY[stats.victoryLevel] || VICTORY_COPY[1];
+          if (unlockBadge) unlockBadge.textContent = copy.badge;
+          if (titleEl) titleEl.textContent = copy.title;
+          if (subtitleEl) subtitleEl.textContent = copy.subtitle;
+          if (replayBtn) replayBtn.textContent = copy.retry;
+          if (nextLevelBtn) nextLevelBtn.textContent = copy.next;
         } else {
-          if (unlockBadge) unlockBadge.textContent = "🔓 LEVEL 2 UNLOCKED!";
-          if (victoryTitle) victoryTitle.textContent = "LEVEL 1 VICTORY!";
-          if (victorySubtitle) victorySubtitle.textContent = "Elemental Training Complete";
-          if (replayBtn) replayBtn.textContent = "↻ Replay Level 1";
-          if (nextLevelBtn) nextLevelBtn.textContent = "▶ Next Level (Lvl 2)";
+          const isTimer = stats.defeatReason === "timer";
+          if (unlockBadge) unlockBadge.textContent = isTimer ? "⏱ TIME EXPIRED" : "💀 HEALTH DEPLETED";
+          if (titleEl) titleEl.textContent = isTimer ? "TIME'S UP!" : "GAME OVER";
+          if (subtitleEl) subtitleEl.textContent = `Defeated on Level ${stats.wave} — Switch elements to counter!`;
+          if (replayBtn) replayBtn.textContent = `↻ Retry Level ${stats.wave}`;
+          if (nextLevelBtn) nextLevelBtn.textContent = "⟲ Back to Level 1";
         }
       }
     }
@@ -230,20 +262,14 @@
       realmBtn.addEventListener("click", () => game.cycleRealm());
     }
     if (replayBtn) {
-      replayBtn.addEventListener("click", () => {
-        if (game.enemyManager.bossVictory) {
-          game.replayBossLevel();
-        } else {
-          game.replayLevel1();
-        }
-      });
+      replayBtn.addEventListener("click", () => game.restart());
     }
     if (nextLevelBtn) {
       nextLevelBtn.addEventListener("click", () => {
-        if (game.enemyManager.bossVictory) {
-          game.replayLevel1();
+        if (game.enemyManager.victoryLevel > 0) {
+          game.advanceFromVictory();
         } else {
-          game.startNextLevel();
+          game.replayLevel1();
         }
       });
     }

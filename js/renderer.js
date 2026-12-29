@@ -478,38 +478,6 @@
         ctx.fillRect(0, 0, cfg.canvasWidth, cfg.canvasHeight);
       }
 
-      // Game Over / Challenge Timeout overlay
-      const isEnded = !player.alive || (enemyManager && enemyManager.timedOut);
-      const isVictory = enemyManager && (enemyManager.level1Victory || enemyManager.bossVictory);
-      if (isEnded && !isVictory) {
-        const timedOut = enemyManager && enemyManager.timedOut && player.alive;
-        ctx.fillStyle = "rgba(6, 9, 18, 0.76)";
-        ctx.fillRect(0, 0, cfg.canvasWidth, cfg.canvasHeight);
-
-        ctx.textAlign = "center";
-        ctx.fillStyle = timedOut ? "#f59e0b" : "#ef4444";
-        ctx.font = "800 42px 'Segoe UI', system-ui, sans-serif";
-        ctx.fillText(timedOut ? "TIME'S UP!" : "DEFEATED", cfg.canvasWidth / 2, cfg.canvasHeight / 2 - 34);
-
-        ctx.fillStyle = "#f8fafc";
-        ctx.font = "700 20px ui-monospace, Consolas, monospace";
-        const scoreVal = enemyManager ? enemyManager.score : 0;
-        const bestVal = enemyManager ? enemyManager.bestScore : 0;
-        ctx.fillText(`FINAL SCORE: ${scoreVal}  (BEST: ${bestVal})`, cfg.canvasWidth / 2, cfg.canvasHeight / 2 + 4);
-
-        ctx.fillStyle = "#cbd5e1";
-        ctx.font = "600 15px 'Segoe UI', system-ui, sans-serif";
-        const stats = enemyManager
-          ? `Challenge Level ${enemyManager.wave}  •  Enemies Defeated: ${enemyManager.defeatedCount}`
-          : "Battle Ended";
-        ctx.fillText(stats, cfg.canvasWidth / 2, cfg.canvasHeight / 2 + 32);
-
-        ctx.fillStyle = "#94a3b8";
-        ctx.font = "600 14px ui-monospace, Consolas, monospace";
-        ctx.fillText("Press ENTER, SPACE, or Click to Restart", cfg.canvasWidth / 2, cfg.canvasHeight / 2 + 64);
-        ctx.textAlign = "left";
-      }
-
       ctx.restore();
     }
 

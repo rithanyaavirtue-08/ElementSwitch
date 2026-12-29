@@ -86,7 +86,7 @@
       this._notifyHudUpdate();
     }
 
-    /** Retry the current level after defeat or timeout. */
+    /** Retry the current level after defeat, timeout, or victory. */
     restart() {
       this._beginLevel(this.enemyManager.wave, false);
     }
@@ -96,13 +96,25 @@
       this._beginLevel(1, false);
     }
 
+    /** Advance from any Victory screen to the next unlocked level (or Level 1 after Boss). */
+    advanceFromVictory() {
+      const won = this.enemyManager.victoryLevel;
+      if (won === 1 && this.enemyManager.level2Unlocked) {
+        this._beginLevel(2, true);
+      } else if (won === 2 && this.enemyManager.level3Unlocked) {
+        this._beginLevel(3, true);
+      } else {
+        this._beginLevel(1, false);
+      }
+    }
+
     /** Advance into unlocked Level 2 Challenge Arena. */
     startNextLevel() {
       if (!this.enemyManager.level2Unlocked) return;
       this._beginLevel(2, true);
     }
 
-    /** Jump directly into Level 3 Boss Battle (once unlocked or from victory). */
+    /** Jump directly into Level 3 Boss Battle (once unlocked). */
     startBossLevel() {
       if (!this.enemyManager.level3Unlocked && this.enemyManager.wave < 3) return;
       this._beginLevel(3, false);
@@ -115,6 +127,12 @@
 
     _notifyHudUpdate() {
       if (typeof this.onHudUpdate === "function") {
+        const defeatReason = !this.player.alive
+          ? "health"
+          : this.enemyManager.timedOut
+          ? "timer"
+          : null;
+
         this.onHudUpdate({
           hp: this.player.hp,
           maxHp: this.player.maxHp,
@@ -123,8 +141,9 @@
           defeated: this.enemyManager.defeatedCount,
           wave: this.enemyManager.wave,
           timeLeft: this.enemyManager.challengeTimeLeft,
-          level1Victory: this.enemyManager.level1Victory,
-          bossVictory: this.enemyManager.bossVictory,
+          victoryLevel: this.enemyManager.victoryLevel,
+          isEnded: this.isRunEnded(),
+          defeatReason,
           level2Unlocked: this.enemyManager.level2Unlocked,
           level3Unlocked: this.enemyManager.level3Unlocked,
         });
@@ -168,23 +187,11 @@
     }
 
     _update(dt) {
-      if (this.enemyManager.bossVictory) {
+      if (this.enemyManager.victoryLevel > 0) {
         if (this.input.wasAnyJustPressed(["Enter", "Space"])) {
-          this.replayLevel1();
+          this.advanceFromVictory();
         } else if (this.input.wasAnyJustPressed(["KeyR"])) {
-          this.replayBossLevel();
-        }
-        this.renderer.updateEffects(dt);
-        this.input.endFrame();
-        this._notifyHudUpdate();
-        return;
-      }
-
-      if (this.enemyManager.level1Victory) {
-        if (this.input.wasAnyJustPressed(["Enter", "Space"])) {
-          this.startNextLevel();
-        } else if (this.input.wasAnyJustPressed(["KeyR"])) {
-          this.replayLevel1();
+          this.restart();
         }
         this.renderer.updateEffects(dt);
         this.input.endFrame();
@@ -195,6 +202,8 @@
       if (this.isRunEnded()) {
         if (this.input.wasAnyJustPressed(["Enter", "Space"])) {
           this.restart();
+        } else if (this.input.wasAnyJustPressed(["KeyR"])) {
+          this.replayLevel1();
         }
         this.renderer.updateEffects(dt);
         this.input.endFrame();

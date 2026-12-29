@@ -246,6 +246,20 @@ body {
   color: #fde047;
 }
 
+.victory-card.defeat {
+  border-color: rgba(239, 68, 68, 0.55);
+}
+
+.victory-card.defeat .unlock-badge {
+  color: #fca5a5;
+  background: rgba(239, 68, 68, 0.16);
+  border-color: rgba(248, 113, 113, 0.45);
+}
+
+.victory-card.defeat h2 {
+  color: #f87171;
+}
+
 .victory-subtitle {
   font-size: 0.92rem;
   color: var(--text-muted);

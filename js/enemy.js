@@ -518,8 +518,7 @@
       this.boss = null;
       this.respawnTimer = 0;
       this.waveCleared = false;
-      this.level1Victory = false;
-      this.bossVictory = false;
+      this.victoryLevel = 0;
       this.timedOut = false;
       this.challengeTimeLeft = this.getChallengeDuration(1);
       this.levelBannerText = "";
@@ -535,6 +534,14 @@
 
     get isBossLevel() {
       return this.wave === 3;
+    }
+
+    get level1Victory() {
+      return this.victoryLevel === 1;
+    }
+
+    get bossVictory() {
+      return this.victoryLevel === 3;
     }
 
     /** Record that the player has tried a given element during training. */
@@ -729,8 +736,7 @@
       }
       this.respawnTimer = 0;
       this.waveCleared = false;
-      this.level1Victory = false;
-      this.bossVictory = false;
+      this.victoryLevel = 0;
       this.timedOut = false;
       this.challengeTimeLeft = this.getChallengeDuration(levelNumber);
       if (levelNumber === 3) {
@@ -960,8 +966,8 @@
         });
       }
 
-      // 6. Challenge countdown & level-clear progression
-      const paused = this.timedOut || this.level1Victory || this.bossVictory;
+      // 6. Challenge countdown & unified Win/Loss progression across Levels 1, 2, and 3
+      const paused = this.timedOut || this.victoryLevel > 0;
       if (aliveCount > 0 && player && player.alive && !paused) {
         this.challengeTimeLeft = Math.max(0, this.challengeTimeLeft - dt);
         if (this.challengeTimeLeft <= 0) {
@@ -972,30 +978,17 @@
           this.waveCleared = true;
           const timeBonus = Math.ceil(this.challengeTimeLeft) * ch.timeBonusPerSecond + ch.levelClearBonus;
           this.addScore(timeBonus);
+          this.victoryLevel = this.wave;
 
-          if (this.isTrainingLevel) {
-            this.level1Victory = true;
+          if (this.wave === 1) {
             this.level2Unlocked = true;
             this._saveLevel2Unlocked();
-          } else if (this.isBossLevel) {
-            this.bossVictory = true;
+          } else if (this.wave === 2) {
             this.level3Unlocked = true;
             this._saveLevel3Unlocked();
-          } else {
-            this.levelBannerText = `CHALLENGE ${this.wave} CLEAR! +${timeBonus} PTS`;
-            this.levelBannerTimer = 1.8;
-          }
-        }
-
-        if (!this.level1Victory && !this.bossVictory) {
-          this.respawnTimer += dt;
-          if (this.respawnTimer >= 1.2) {
-            this.respawnTimer = 0;
-            this.waveCleared = false;
-            this.wave += 1;
-            this.challengeTimeLeft = this.getChallengeDuration(this.wave);
-            player.heal(ElementSwitch.CONFIG.combat.waveClearHeal);
-            this.spawnWave();
+          } else if (this.wave === 3) {
+            this.level3Unlocked = true;
+            this._saveLevel3Unlocked();
           }
         }
       }

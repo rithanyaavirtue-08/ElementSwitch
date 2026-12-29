@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
-  <title>ElementSwitch — Phases 15 &amp; 16 (Boss Battle)</title>
+  <title>ElementSwitch — Phase 17 (Win &amp; Loss System)</title>
   <link rel="stylesheet" href="css/style.css" />
   <script defer src="js/config.js"></script>
   <script defer src="js/assets.js"></script>
@@ -22,7 +22,7 @@
   <div class="app-shell" id="appShell">
     <header class="top-bar">
       <div class="brand">
-        <span class="brand-badge">PHASE 15–16</span>
+        <span class="brand-badge">PHASE 17</span>
         <h1>ElementSwitch</h1>
       </div>
 
@@ -84,7 +84,7 @@
           <p>Loading Fantasy Battle Arena...</p>
         </div>
         <div class="victory-overlay hidden" id="victoryOverlay" role="dialog" aria-modal="true" aria-labelledby="victoryTitle">
-          <div class="victory-card">
+          <div class="victory-card" id="victoryCard">
             <span class="unlock-badge" id="victoryUnlockBadge">🔓 LEVEL 2 UNLOCKED!</span>
             <h2 id="victoryTitle">LEVEL 1 VICTORY!</h2>
             <p class="victory-subtitle" id="victorySubtitle">Elemental Training Complete</p>
