@@ -118,16 +118,16 @@
       environment.renderArena(ctx, { player, elapsedTime });
       player.render(ctx, this.assets, environment.platforms);
       environment.renderForegroundEffects(ctx, { elapsedTime });
-      this._renderOverlay(ctx, cfg, elem, environment.currentRealm, fps);
+      this._renderOverlay(ctx, cfg, elem, environment.currentRealm, player.state, fps);
 
       ctx.restore();
     }
 
-    _renderOverlay(ctx, cfg, elem, realm, fps) {
+    _renderOverlay(ctx, cfg, elem, realm, playerState, fps) {
       ctx.save();
       ctx.fillStyle = "rgba(241, 245, 249, 0.9)";
       ctx.font = "600 14px 'Segoe UI', system-ui, sans-serif";
-      ctx.fillText(`Element: ${elem.name}  •  ${realm.name}`, 20, 28);
+      ctx.fillText(`Element: ${elem.name}  •  ${playerState.toUpperCase()}  •  ${realm.name}`, 20, 28);
 
       ctx.fillStyle = "rgba(186, 198, 214, 0.85)";
       ctx.font = "12px ui-monospace, Consolas, monospace";

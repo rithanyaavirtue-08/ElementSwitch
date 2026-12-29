@@ -18,6 +18,11 @@ An HTML5 Canvas elemental action/switching game built phase by phase.
 - Added platform landing and drop-through (`S` / `▼`) physics plus dynamic platform/floor shadow projection in [js/player.js](js/player.js).
 - Added atmospheric sky gradients, crescent moon halo, parallax mountains & floating citadel isle, diagonal light rays, flickering brazier light pools, rising luminous motes, drifting ground mist, and a soft vignette.
 
+## Phase 4: Player Creation & Animations
+- Created an articulated 2D elemental character in [js/player.js](js/player.js) with flowing cloak, legs/boots, elemental-crested torso, hooded visor head, and an elemental staff/blade.
+- Implemented state-driven **idle**, **walking** (stride cycle + body bob + footfall dust), **jumping**, and **attacking** (3-stage swing + forward lunge + elemental slash crescent & spark burst) animations.
+- Supported full **WASD** (`W`/`A`/`S`/`D`) and **Arrow-key** movement alongside attack (`J`/`K`/`Z`/`X`/`Enter`/Canvas click/mobile `⚔` button).
+
 ## Project Structure
 ```text
 ElementSwitch/

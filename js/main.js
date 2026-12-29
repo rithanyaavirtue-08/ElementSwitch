@@ -8,6 +8,7 @@
     right: "ArrowRight",
     jump: "ArrowUp",
     drop: "ArrowDown",
+    attack: "KeyJ",
   };
 
   /** Build HUD element buttons and wire them to the Game instance. */
@@ -135,6 +136,7 @@
     hudButtons = setupElementButtons(buttonContainer, game);
     setupTouchControls(touchContainer, game.input);
     setupFullscreen(appShell, fullscreenBtn);
+    canvas.addEventListener("pointerdown", () => game.player.triggerAttack());
     if (realmBtn) {
       realmBtn.addEventListener("click", () => game.cycleRealm());
     }

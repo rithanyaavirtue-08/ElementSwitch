@@ -3,7 +3,7 @@
 
   const ElementSwitch = (global.ElementSwitch = global.ElementSwitch || {});
 
-  /** Core canvas, world, rendering, and elemental tuning configuration. */
+  /** Core canvas, world, rendering, player, and elemental tuning configuration. */
   ElementSwitch.CONFIG = {
     canvasWidth: 960,
     canvasHeight: 540,
@@ -12,10 +12,13 @@
     gridSize: 48,
     ambientStarCount: 42,
     player: {
-      radius: 24,
+      halfWidth: 18,
+      halfHeight: 30,
       baseSpeed: 310,
-      jumpVelocity: -540,
+      jumpVelocity: -545,
       baseGravity: 1350,
+      attackDuration: 0.28,
+      attackCooldown: 0.34,
     },
     elements: [
       {

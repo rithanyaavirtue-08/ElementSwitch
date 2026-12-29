@@ -3,7 +3,10 @@
 
   const ElementSwitch = (global.ElementSwitch = global.ElementSwitch || {});
 
-  /** Player orb with horizontal movement, jumping, platform landing, and elemental particles. */
+  /**
+   * Animated 2D fantasy player character with idle, walking, jumping,
+   * and elemental attack animations, WASD + Arrow-key movement, and platform physics.
+   */
   class Player {
     constructor(x, y) {
       const cfg = ElementSwitch.CONFIG.player;
@@ -11,13 +14,26 @@
       this.y = y;
       this.vx = 0;
       this.vy = 0;
-      this.radius = cfg.radius;
+      this.halfWidth = cfg.halfWidth;
+      this.halfHeight = cfg.halfHeight;
+      this.facing = 1; // 1 = right, -1 = left
       this.grounded = false;
+
       this.elementIndex = 0;
       this.switchFlash = 0;
       this.dropThroughTimer = 0;
+
+      // Animation state machine: "idle" | "walk" | "attack" | "jump"
+      this.state = "idle";
+      this.animTime = 0;
+      this.walkCycle = 0;
+      this.attackTimer = 0;
+      this.attackCooldownTimer = 0;
+      this.attackDuration = cfg.attackDuration;
+
       this.particles = [];
       this.particleTimer = 0;
+      this._stepDustReady = true;
     }
 
     get currentElement() {
@@ -25,7 +41,7 @@
     }
 
     /**
-     * Switch to a specific element index and emit a burst of particles.
+     * Switch to a specific element index and emit an elemental burst.
      * @param {number} index
      * @returns {boolean} true if the active element changed
      */
@@ -37,18 +53,34 @@
       }
       this.elementIndex = normalized;
       this.switchFlash = 1.0;
-      this._spawnBurst(14);
+      this._spawnBurst(14, this.x, this.y);
       return true;
     }
 
-    _spawnBurst(count) {
+    /** Trigger an elemental slash attack if off cooldown. */
+    triggerAttack() {
+      if (this.attackCooldownTimer > 0 || this.attackTimer > 0) {
+        return false;
+      }
+      this.attackTimer = this.attackDuration;
+      this.attackCooldownTimer = ElementSwitch.CONFIG.player.attackCooldown;
+      this.state = "attack";
+
+      // Forward slash spark burst
+      const tipX = this.x + this.facing * 36;
+      const tipY = this.y - 4;
+      this._spawnSlashParticles(tipX, tipY);
+      return true;
+    }
+
+    _spawnBurst(count, cx, cy) {
       const color = this.currentElement.color;
       for (let i = 0; i < count; i += 1) {
         const angle = (Math.PI * 2 * i) / count + Math.random() * 0.35;
         const speed = 70 + Math.random() * 140;
         this.particles.push({
-          x: this.x,
-          y: this.y,
+          x: cx,
+          y: cy,
           vx: Math.cos(angle) * speed,
           vy: Math.sin(angle) * speed,
           life: 0.45 + Math.random() * 0.25,
@@ -59,28 +91,58 @@
       }
     }
 
+    _spawnSlashParticles(cx, cy) {
+      const color = this.currentElement.color;
+      for (let i = 0; i < 12; i += 1) {
+        const spread = (Math.random() - 0.5) * 1.3;
+        const speed = 130 + Math.random() * 170;
+        this.particles.push({
+          x: cx,
+          y: cy + (Math.random() - 0.5) * 20,
+          vx: Math.cos(spread) * speed * this.facing,
+          vy: Math.sin(spread) * speed - 20,
+          life: 0.24 + Math.random() * 0.16,
+          maxLife: 0.4,
+          size: 2.5 + Math.random() * 3.5,
+          color,
+        });
+      }
+    }
+
+    _spawnFootDust() {
+      const footY = this.y + this.halfHeight - 2;
+      for (let i = 0; i < 3; i += 1) {
+        this.particles.push({
+          x: this.x - this.facing * 8 + (Math.random() - 0.5) * 10,
+          y: footY,
+          vx: -this.facing * (25 + Math.random() * 35),
+          vy: -15 - Math.random() * 25,
+          life: 0.28,
+          maxLife: 0.28,
+          size: 2.5 + Math.random() * 2,
+          color: "rgba(203, 213, 225, 0.75)",
+        });
+      }
+    }
+
     _spawnTrailParticle() {
       const color = this.currentElement.color;
       this.particles.push({
-        x: this.x + (Math.random() - 0.5) * this.radius * 0.9,
-        y: this.y + (Math.random() - 0.5) * this.radius * 0.9,
-        vx: -this.vx * 0.15 + (Math.random() - 0.5) * 28,
-        vy: -20 - Math.random() * 35,
-        life: 0.38,
-        maxLife: 0.38,
-        size: 2.5 + Math.random() * 2.5,
+        x: this.x - this.facing * 10 + (Math.random() - 0.5) * 16,
+        y: this.y + (Math.random() - 0.5) * 24,
+        vx: -this.vx * 0.12 + (Math.random() - 0.5) * 24,
+        vy: -20 - Math.random() * 30,
+        life: 0.36,
+        maxLife: 0.36,
+        size: 2 + Math.random() * 2,
         color,
       });
     }
 
-    /**
-     * Find the highest supporting surface Y directly beneath the player for shadow projection.
-     * @param {Array<{x: number, y: number, width: number}>} platforms
-     * @returns {number}
-     */
+    /** Find the highest supporting surface Y directly beneath the player for shadow projection. */
     _findSupportY(platforms) {
       let supportY = ElementSwitch.CONFIG.floorY;
-      const footY = this.y + this.radius;
+      const footY = this.y + this.halfHeight;
       for (const plat of platforms) {
         if (this.x >= plat.x && this.x <= plat.x + plat.width && plat.y >= footY - 4) {
           supportY = Math.min(supportY, plat.y);
@@ -90,7 +152,7 @@
     }
 
     /**
-     * Update movement, platform collisions, and elemental particles.
+     * Update movement (WASD + Arrow keys), attacks, platform collisions, and animations.
      * @param {number} dt Delta time in seconds
      * @param {ElementSwitch.InputHandler} input
      * @param {Array<{x: number, y: number, width: number, height: number}>} [platforms]
@@ -98,10 +160,27 @@
     update(dt, input, platforms = []) {
       const cfg = ElementSwitch.CONFIG;
       const elem = this.currentElement;
+      this.animTime += dt;
 
+      if (this.attackCooldownTimer > 0) {
+        this.attackCooldownTimer = Math.max(0, this.attackCooldownTimer - dt);
+      }
+      if (this.attackTimer > 0) {
+        this.attackTimer = Math.max(0, this.attackTimer - dt);
+      }
+
+      if (input.wasAnyJustPressed(["KeyJ", "KeyK", "KeyZ", "KeyX", "Enter"])) {
+        this.triggerAttack();
+      }
+
+      // WASD + Arrow-key horizontal movement
       let moveDir = 0;
       if (input.isAnyHeld(["ArrowLeft", "KeyA"])) moveDir -= 1;
       if (input.isAnyHeld(["ArrowRight", "KeyD"])) moveDir += 1;
+
+      if (moveDir !== 0 && this.attackTimer <= 0) {
+        this.facing = moveDir;
+      }
 
       this.vx = moveDir * cfg.player.baseSpeed * elem.speedMultiplier;
 
@@ -109,39 +188,41 @@
         this.dropThroughTimer = Math.max(0, this.dropThroughTimer - dt);
       }
 
+      // Drop through platforms (S / ArrowDown)
       if (this.grounded && input.wasAnyJustPressed(["ArrowDown", "KeyS"])) {
-        if (this.y + this.radius < cfg.floorY - 2) {
+        if (this.y + this.halfHeight < cfg.floorY - 2) {
           this.dropThroughTimer = 0.22;
           this.grounded = false;
         }
       }
 
+      // Jump (W / ArrowUp)
       if (this.grounded && input.wasAnyJustPressed(["ArrowUp", "KeyW"])) {
         this.vy = cfg.player.jumpVelocity;
         this.grounded = false;
       }
 
-      const prevBottom = this.y + this.radius;
+      const prevBottom = this.y + this.halfHeight;
       this.vy += cfg.player.baseGravity * elem.gravityMultiplier * dt;
       this.x += this.vx * dt;
       this.y += this.vy * dt;
 
       // Clamp within arena walls
-      if (this.x - this.radius < 0) {
-        this.x = this.radius;
-      } else if (this.x + this.radius > cfg.canvasWidth) {
-        this.x = cfg.canvasWidth - this.radius;
+      if (this.x - this.halfWidth < 0) {
+        this.x = this.halfWidth;
+      } else if (this.x + this.halfWidth > cfg.canvasWidth) {
+        this.x = cfg.canvasWidth - this.halfWidth;
       }
 
       this.grounded = false;
 
       // One-way platform landing while descending
       if (this.vy >= 0 && this.dropThroughTimer <= 0) {
-        const currBottom = this.y + this.radius;
+        const currBottom = this.y + this.halfHeight;
         for (const plat of platforms) {
-          const withinX = this.x + this.radius * 0.55 >= plat.x && this.x - this.radius * 0.55 <= plat.x + plat.width;
+          const withinX = this.x + this.halfWidth * 0.6 >= plat.x && this.x - this.halfWidth * 0.6 <= plat.x + plat.width;
           if (withinX && prevBottom <= plat.y + 6 && currBottom >= plat.y) {
-            this.y = plat.y - this.radius;
+            this.y = plat.y - this.halfHeight;
             this.vy = 0;
             this.grounded = true;
             break;
@@ -150,10 +231,29 @@
       }
 
       // Ground floor collision
-      if (this.y + this.radius >= cfg.floorY) {
-        this.y = cfg.floorY - this.radius;
+      if (this.y + this.halfHeight >= cfg.floorY) {
+        this.y = cfg.floorY - this.halfHeight;
         this.vy = 0;
         this.grounded = true;
+      }
+
+      // Resolve animation state
+      if (this.attackTimer > 0) {
+        this.state = "attack";
+      } else if (!this.grounded) {
+        this.state = "jump";
+      } else if (Math.abs(this.vx) > 10) {
+        this.state = "walk";
+        this.walkCycle += dt * (9.5 * elem.speedMultiplier);
+        const stepSine = Math.sin(this.walkCycle);
+        if (Math.abs(stepSine) > 0.92 && this._stepDustReady) {
+          this._spawnFootDust();
+          this._stepDustReady = false;
+        } else if (Math.abs(stepSine) < 0.4) {
+          this._stepDustReady = true;
+        }
+      } else {
+        this.state = "idle";
       }
 
       if (this.switchFlash > 0) {
@@ -161,7 +261,7 @@
       }
 
       this.particleTimer += dt;
-      if (this.particleTimer >= 0.045) {
+      if (this.particleTimer >= 0.055) {
         this.particleTimer = 0;
         this._spawnTrailParticle();
       }
@@ -178,7 +278,7 @@
     }
 
     /**
-     * Render particles, surface shadow, elemental glow, player body, and emblem icon.
+     * Render particles, ground shadow, animated fantasy character, and elemental attack slash.
      * @param {CanvasRenderingContext2D} ctx
      * @param {ElementSwitch.AssetLoader} assets
      * @param {Array<{x: number, y: number, width: number}>} [platforms]
@@ -186,7 +286,7 @@
     render(ctx, assets, platforms = []) {
       const elem = this.currentElement;
 
-      // Render particles
+      // 1. Ambient & burst particles
       for (const p of this.particles) {
         const alpha = Math.max(0, p.life / p.maxLife);
         ctx.save();
@@ -198,22 +298,22 @@
         ctx.restore();
       }
 
-      // Dynamic shadow projected onto nearest platform or floor
+      // 2. Dynamic shadow projected onto nearest platform or floor
       const supportY = this._findSupportY(platforms);
-      const heightRatio = Math.max(0.25, 1 - (supportY - (this.y + this.radius)) / 240);
+      const heightRatio = Math.max(0.28, 1 - (supportY - (this.y + this.halfHeight)) / 240);
       ctx.save();
-      ctx.fillStyle = "rgba(0, 0, 0, 0.42)";
+      ctx.fillStyle = "rgba(0, 0, 0, 0.45)";
       ctx.beginPath();
-      ctx.ellipse(this.x, supportY + 3, this.radius * heightRatio, 5.5 * heightRatio, 0, 0, Math.PI * 2);
+      ctx.ellipse(this.x, supportY + 3, 20 * heightRatio, 5.5 * heightRatio, 0, 0, Math.PI * 2);
       ctx.fill();
       ctx.restore();
 
-      // Switch shockwave ring
+      // 3. Switch shockwave ring
       if (this.switchFlash > 0) {
-        const ringRadius = this.radius + (1 - this.switchFlash) * 34;
+        const ringRadius = 26 + (1 - this.switchFlash) * 38;
         ctx.save();
         ctx.strokeStyle = elem.color;
-        ctx.globalAlpha = this.switchFlash * 0.8;
+        ctx.globalAlpha = this.switchFlash * 0.85;
         ctx.lineWidth = 3;
         ctx.beginPath();
         ctx.arc(this.x, this.y, ringRadius, 0, Math.PI * 2);
@@ -221,25 +321,226 @@
         ctx.restore();
       }
 
-      // Outer glow + core orb
+      // 4. Compute animation pose offsets
+      const pose = this._computePose();
+
+      // 5. Render articulated character sprite in facing direction
       ctx.save();
-      ctx.shadowColor = elem.color;
-      ctx.shadowBlur = 22;
-      ctx.fillStyle = "#0f172a";
+      ctx.translate(this.x + pose.lungeX * this.facing, this.y + pose.bodyBob);
+      ctx.scale(this.facing, 1);
+      ctx.rotate(pose.torsoTilt);
+
+      this._renderCloak(ctx, elem, pose);
+      this._renderLegs(ctx, pose);
+      this._renderTorso(ctx, elem, assets);
+      this._renderHead(ctx, elem, pose);
+      this._renderWeaponArm(ctx, elem, assets, pose);
+
+      ctx.restore();
+
+      // 6. Render elemental attack crescent arc in world space
+      if (this.attackTimer > 0) {
+        this._renderAttackSlash(ctx, elem);
+      }
+    }
+
+    _computePose() {
+      const idleBreath = Math.sin(this.animTime * 3.2);
+      const pose = {
+        bodyBob: idleBreath * 1.8,
+        torsoTilt: 0,
+        lungeX: 0,
+        legFrontAngle: 0,
+        legBackAngle: 0,
+        armAngle: -0.25 + idleBreath * 0.07,
+        cloakWave: Math.sin(this.animTime * 3.6) * 4,
+      };
+
+      if (this.state === "walk") {
+        const stride = Math.sin(this.walkCycle);
+        pose.bodyBob = -Math.abs(Math.cos(this.walkCycle)) * 4.5;
+        pose.torsoTilt = 0.09;
+        pose.legFrontAngle = stride * 0.65;
+        pose.legBackAngle = -stride * 0.65;
+        pose.armAngle = -0.35 - stride * 0.35;
+        pose.cloakWave = Math.sin(this.walkCycle * 1.4) * 7 - 5;
+      } else if (this.state === "jump") {
+        const rising = this.vy < 0;
+        pose.bodyBob = 0;
+        pose.torsoTilt = rising ? -0.06 : 0.08;
+        pose.legFrontAngle = rising ? -0.45 : 0.25;
+        pose.legBackAngle = rising ? 0.35 : -0.2;
+        pose.armAngle = rising ? -0.9 : -0.35;
+        pose.cloakWave = rising ? 6 : -10;
+      } else if (this.state === "attack") {
+        const progress = 1 - this.attackTimer / this.attackDuration;
+        // Windup (0..0.25) -> Fast swing (0.25..0.65) -> Follow-through (0.65..1)
+        let swing;
+        if (progress < 0.25) {
+          swing = -1.35 * (progress / 0.25);
+          pose.lungeX = -4;
+        } else if (progress < 0.65) {
+          const t = (progress - 0.25) / 0.4;
+          swing = -1.35 + t * 2.55;
+          pose.lungeX = t * 10;
+        } else {
+          const t = (progress - 0.65) / 0.35;
+          swing = 1.2 - t * 1.35;
+          pose.lungeX = (1 - t) * 10;
+        }
+        pose.torsoTilt = 0.18;
+        pose.legFrontAngle = -0.35;
+        pose.legBackAngle = 0.4;
+        pose.armAngle = swing;
+        pose.cloakWave = -11;
+      }
+
+      return pose;
+    }
+
+    _renderCloak(ctx, elem, pose) {
+      ctx.save();
+      ctx.fillStyle = "#161f36";
       ctx.strokeStyle = elem.color;
-      ctx.lineWidth = 3;
+      ctx.lineWidth = 1.5;
       ctx.beginPath();
-      ctx.arc(this.x, this.y, this.radius, 0, Math.PI * 2);
+      ctx.moveTo(-4, -10);
+      ctx.quadraticCurveTo(-18, 4, -22 + pose.cloakWave * 0.4, 22 + Math.abs(pose.cloakWave) * 0.3);
+      ctx.lineTo(-6, 18);
+      ctx.closePath();
       ctx.fill();
       ctx.stroke();
       ctx.restore();
+    }
 
-      // Element SVG icon inside the orb
+    _renderLegs(ctx, pose) {
+      const drawLeg = (angle, tint) => {
+        ctx.save();
+        ctx.translate(0, 10);
+        ctx.rotate(angle);
+        ctx.fillStyle = tint;
+        ctx.beginPath();
+        ctx.roundRect(-4, 0, 8, 17, 3);
+        ctx.fill();
+        // Boot
+        ctx.fillStyle = "#334155";
+        ctx.beginPath();
+        ctx.roundRect(-4, 14, 11, 6, 2);
+        ctx.fill();
+        ctx.restore();
+      };
+
+      drawLeg(pose.legBackAngle, "#0f172a");
+      drawLeg(pose.legFrontAngle, "#1e293b");
+    }
+
+    _renderTorso(ctx, elem, assets) {
+      ctx.save();
+      ctx.fillStyle = "#1e293b";
+      ctx.strokeStyle = elem.color;
+      ctx.lineWidth = 2;
+      ctx.beginPath();
+      ctx.roundRect(-10, -12, 20, 24, 6);
+      ctx.fill();
+      ctx.stroke();
+
+      // Chest elemental crest
+      ctx.shadowColor = elem.color;
+      ctx.shadowBlur = 10;
       const icon = assets.getImage(elem.id);
       if (icon) {
-        const iconSize = this.radius * 1.45;
-        ctx.drawImage(icon, this.x - iconSize / 2, this.y - iconSize / 2, iconSize, iconSize);
+        ctx.drawImage(icon, -6, -6, 12, 12);
+      } else {
+        ctx.fillStyle = elem.color;
+        ctx.beginPath();
+        ctx.arc(0, 0, 4, 0, Math.PI * 2);
+        ctx.fill();
       }
+      ctx.restore();
+    }
+
+    _renderHead(ctx, elem, pose) {
+      ctx.save();
+      ctx.translate(1, -21 + pose.bodyBob * 0.25);
+
+      // Hood / helmet dome
+      ctx.fillStyle = "#0f172a";
+      ctx.strokeStyle = elem.color;
+      ctx.lineWidth = 2;
+      ctx.beginPath();
+      ctx.arc(0, 0, 10.5, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.stroke();
+
+      // Glowing visor eye
+      ctx.fillStyle = elem.color;
+      ctx.shadowColor = elem.color;
+      ctx.shadowBlur = 8;
+      ctx.beginPath();
+      ctx.ellipse(4.5, -1, 3.2, 1.8, 0, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.restore();
+    }
+
+    _renderWeaponArm(ctx, elem, assets, pose) {
+      ctx.save();
+      ctx.translate(4, -5);
+      ctx.rotate(pose.armAngle);
+
+      // Forearm
+      ctx.fillStyle = "#334155";
+      ctx.beginPath();
+      ctx.roundRect(-3, -3, 14, 6, 3);
+      ctx.fill();
+
+      // Elemental staff / blade held forward
+      ctx.strokeStyle = "#cbd5e1";
+      ctx.lineWidth = 3;
+      ctx.beginPath();
+      ctx.moveTo(9, -12);
+      ctx.lineTo(9, 16);
+      ctx.stroke();
+
+      // Glowing elemental tip
+      ctx.shadowColor = elem.color;
+      ctx.shadowBlur = 14;
+      const icon = assets.getImage(elem.id);
+      if (icon) {
+        ctx.drawImage(icon, 2, -24, 14, 14);
+      } else {
+        ctx.fillStyle = elem.color;
+        ctx.beginPath();
+        ctx.arc(9, -16, 6, 0, Math.PI * 2);
+        ctx.fill();
+      }
+      ctx.restore();
+    }
+
+    _renderAttackSlash(ctx, elem) {
+      const progress = 1 - this.attackTimer / this.attackDuration;
+      if (progress < 0.2 || progress > 0.85) return;
+
+      const alpha = 1 - Math.abs(progress - 0.5) / 0.35;
+      ctx.save();
+      ctx.translate(this.x + this.facing * 18, this.y - 4);
+      ctx.scale(this.facing, 1);
+
+      ctx.strokeStyle = elem.color;
+      ctx.shadowColor = elem.color;
+      ctx.shadowBlur = 18;
+      ctx.globalAlpha = Math.max(0, alpha * 0.9);
+      ctx.lineWidth = 6;
+      ctx.lineCap = "round";
+      ctx.beginPath();
+      ctx.arc(0, 0, 34, -0.95, 0.95);
+      ctx.stroke();
+
+      ctx.strokeStyle = "#ffffff";
+      ctx.lineWidth = 2;
+      ctx.beginPath();
+      ctx.arc(2, 0, 32, -0.75, 0.75);
+      ctx.stroke();
+      ctx.restore();
     }
   }
 

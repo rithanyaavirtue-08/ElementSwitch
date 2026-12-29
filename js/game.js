@@ -20,7 +20,7 @@
       this.renderer = new ElementSwitch.Renderer(canvas, assets, callbacks.onViewportChange);
       this.player = new ElementSwitch.Player(
         ElementSwitch.CONFIG.canvasWidth / 2,
-        ElementSwitch.CONFIG.floorY - ElementSwitch.CONFIG.player.radius
+        ElementSwitch.CONFIG.floorY - ElementSwitch.CONFIG.player.halfHeight
       );
 
       this.running = false;
